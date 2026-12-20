@@ -395,3 +395,45 @@ status [
 ## Publication hygiene
 
 `node scripts/scan.mjs` inspects indexed paths and text. Long hex words occur in compiler-generated verifier constants, public proof inputs and encrypted demo data. The public sample seeds are deliberate. No signing keys, user paths or environment files belong in the project. CI and Pages state are linked in the README.
+
+## Public deployment verification
+
+[Initial CI](https://github.com/mumuAP/zerobook-flap/actions/runs/50606876717) on commit 002b6ee ran 7 offline and 14 fork tests with zero skips or failures. The runner used block 149552078. [Initial Pages deployment](https://github.com/mumuAP/zerobook-flap/actions/runs/50606876572) succeeded.
+
+The first online check exceeded 100 seconds waiting for the cold JS download. A separate transfer probe also timed out after 100.006 seconds with 2,996,800 of 4,139,362 bytes at https://mumuap.github.io/zerobook-flap/assets/barretenberg-CDf0Wfbm.js. The full check below passed with a 300-second timeout. Proof timings exclude engine and CRS startup. Open the site before recording to warm the browser cache.
+
+`cd web && node check.mjs https://mumuap.github.io/zerobook-flap/`
+
+```text
+HTTP 200 isolated false
+01-overview [] [ 1280, 720 ]
+02-bid [ '✓ Verified · 1032 ms · 7616 bytes\n11 public inputs' ] [ 1280, 720 ]
+tamper rejected
+reference verified
+03-clearing [ '✓ Verified · 3605 ms · 8384 bytes\n41 public inputs' ] [ 1280, 720 ]
+04-claim [ '✓ Verified · 687 ms · 7232 bytes\n8 public inputs' ] [ 1280, 720 ]
+double rejected
+05-dividends [
+  '✓ Verified · 707 ms · 7232 bytes\n9 public inputs',
+  '✓ Verified · 658 ms · 7232 bytes\n9 public inputs'
+] [ 1280, 720 ]
+06-evidence [] [ 1280, 720 ]
+step and autoplay reached closing card 5 proof messages
+mobile widths OK
+responses {
+  'https://mumuap.github.io/zerobook-flap/fixtures/B.json': 200,
+  'https://mumuap.github.io/zerobook-flap/artifacts/encrypt.json': 200,
+  'https://mumuap.github.io/zerobook-flap/artifacts/bid_validity.json': 200,
+  'https://mumuap.github.io/zerobook-flap/artifacts/claim.json': 200,
+  'https://mumuap.github.io/zerobook-flap/artifacts/clearing.json': 200,
+  'https://mumuap.github.io/zerobook-flap/artifacts/decrypt.json': 200,
+  'https://mumuap.github.io/zerobook-flap/artifacts/keygen.json': 200,
+  'https://mumuap.github.io/zerobook-flap/artifacts/dividend.json': 200,
+  'https://crs.aztec-cdn.foundation/g1_compressed.dat': 206,
+  'https://crs.aztec-cdn.foundation/g2.dat': 200,
+  'https://crs.aztec-cdn.foundation/grumpkin_g1_v2.dat': 206
+} errors []
+status [
+  'The browser proves locally. The ledger is simulated. Inspect the fork tests on GitHub.'
+]
+```

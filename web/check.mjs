@@ -12,7 +12,7 @@ page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,130))})
 page.on('pageerror',e=>errors.push(e.message.slice(0,180)))
 page.on('requestfailed',r=>errors.push([r.url().split('?')[0],r.failure()]))
 page.on('response',r=>{if(/json|crs\.aztec/.test(r.url()))codes.set(r.url(),r.status());if(r.status()>=400)errors.push(r.url()+' '+r.status())})
-page.setDefaultTimeout(100000)
+page.setDefaultTimeout(online?300000:100000)
 const click=name=>page.getByRole('button',{name,exact:true}).click()
 const wait=async text=>{
  await page.waitForFunction(x=>document.body.innerText.includes(x)||document.querySelector('[role=status].warn'),text)
@@ -52,6 +52,7 @@ try{
  await page.locator('[data-step="6"]').waitFor()
  await page.waitForFunction(()=>document.querySelector('.progress').style.width==='100%')
  console.log('step and autoplay reached closing card',operations.length,'proof messages')
+ assert.equal(operations.length,5,'autoplay proof count')
  await page.setViewportSize({width:390,height:844})
  for(let i=1;i<=6;i++){await key(i);await page.waitForTimeout(400);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}
  console.log('mobile widths OK')
