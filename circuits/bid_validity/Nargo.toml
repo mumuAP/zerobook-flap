@@ -1,0 +1,4 @@
+[package]
+name = "bid_validity"
+type = "bin"
+authors = []

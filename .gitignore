@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env*
+tools/
+cache/
+out/
+broadcast/
+coverage/
+playwright-report/
+test-results/
+*.log
+proof-out/

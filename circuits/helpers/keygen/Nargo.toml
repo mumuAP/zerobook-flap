@@ -1,0 +1,4 @@
+[package]
+name = "keygen"
+type = "bin"
+authors = []

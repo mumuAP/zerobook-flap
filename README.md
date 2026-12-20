@@ -1,0 +1,110 @@
+# ZeroBook Launch
+
+[![CI](https://github.com/mumuAP/zerobook-flap/actions/workflows/ci.yml/badge.svg)](https://github.com/mumuAP/zerobook-flap/actions/workflows/ci.yml)
+[Live demo](https://mumuap.github.io/zerobook-flap/) · [Step by step](https://mumuap.github.io/zerobook-flap/?demo=step) · [Autoplay](https://mumuap.github.io/zerobook-flap/?demo=auto) · [Test evidence](docs/TEST_RESULTS.md)
+
+A sealed Flap auction proves a single price and uses that same price for the opening pool, with proof-based claims and epoch dividends.
+
+![Two views of the same auction](screenshots/01-overview.png)
+
+## Try it
+
+Use **Seal bid**, keep the suggested order and press **Encrypt & prove**. Change one ciphertext word with **Tamper**. In **Clear & launch**, verify the reference proof and then select **Re-prove live**. A newly generated note changes the book even at the same limit and size. For the remaining steps, claim slot 32 and generate each epoch proof. Use 1–6 or the arrow keys in presenter mode. Reset discards local notes.
+
+The browser runs real Noir witnesses, Grumpkin encryption and decryption, and UltraHonk proofs in a single worker. The browser ledger, addresses and transfers are simulations. The public demo seed is intentionally reproducible. There is no wallet connection, chain deployment or real transaction. The real Portal, token, PancakeSwap V2 pool, swaps and fee dispatch run in a separate Foundry fork.
+
+## How it works
+
+A public reveal can expose a complete demand curve. Here, bidders submit ciphertexts once and lock equal deposits. A budget proof binds the order, its commitment and the operator key. The operator decrypts orders and proves the entire padded book. Anyone may submit that proof.
+
+```mermaid
+flowchart LR
+  A[Uniform deposits and sealed bids] --> B[Clearing proof over 32 slots]
+  B --> C[Atomic launchTaxTokenV2]
+  C --> D[Token and refund claim]
+  C --> E[PancakeSwap V2 trades]
+  E --> F[ZeroBookVault epochs]
+  F --> G[Dividend proofs]
+  A --> H[Timeout refunds if unsettled]
+```
+
+All demand above the clearing price fills first. At the margin, each order receives its pro-rata share rounded down. In an undersubscribed book the reserve price applies. Empty leaves are zero. The launcher retains sold lots for claims and burns any excess distribution. Depositors can withdraw after a settlement timeout or cancellation.
+
+### Integration
+
+The Portal creates a launcher through the paired `lf-v1` factory. During settlement, a VAULT fee slot asks the paired `pl-v1` factory for a vault before token creation. It checks launcher provenance, the active launch, native quote and the 8,000 bps share. The other 2,000 bps go to LP. Buy and sell tax rates are 3% and 5%. Each epoch gives winners 90% of recognized revenue, with the rest accruing to the creator. The factories deliberately freeze beacon upgrades.
+
+Book B sells 100 lots of 5,000 tokens at 30 ticks. Each tick is 0.001 tBNB. Pool quote / pool tokens = 3 / 500,000 = 0.000006 tBNB per token. This matches 0.030 / 5,000. The equality concerns the initial reserve ratio only.
+
+**Observed floor change.** At testnet block 149550481 the default requirement was $1,500 at $600 per tBNB. The original 2.3 tBNB book A and 1.0 tBNB book C both reverted. Tests 01 and 10 simulate a 50% multiplier through a privileged call confined to the fork. Test 12 launches book B under default conditions. Tests 13 and 14 assert the exact undiscounted reverts. No factory has been enabled externally.
+
+[Flap integration guide](https://docs.flap.sh/en/flap/v2/developers/pool-launch/build-on-pool-launch) · [Address registry](https://docs.flap.sh/en/flap/v2/developers/deployed-contract-addresses) · [Pinned reference](https://github.com/flap-sh/FlapPoolLaunchVaultExample/tree/29334f689774f6b3a39720b3fc802ab0d6a61718)
+
+Future Flap UI routes are `/create/launcher?chain=bnb-testnet&factory=<FACTORY>`, `/launcher/{addr}` and `/bnb-testnet/{token}/taxinfo`.
+
+| BSC Testnet reference | Address |
+|---|---|
+| Pool Launch Portal | `0x000042108465206185A077Edc3F3fd2b49060000` |
+| ProxyAdmin | `0x0000Ed588dfc01749C20bA69b5f8c77d706E0000` |
+| Direct tax implementation | `0x7777c57ff7dc441c1715b2e36fa581c48B782222` |
+| AllocationStrategy | `0x000051353ef814E4779B692cb2Bb3A6Cb3710000` |
+| TokenDockRouter | `0x000048E888aBf09f690a952E1b386b2D031a0000` |
+| OpenTokenDock | `0x0000E34C74b9eC7b52F35528249Aa9C4AdE00000` |
+| VerifiedTokenDock | `0x00004B06D90Df7a39491264744BF187D90Df0000` |
+| TaxTokenHelper | `0xD64441e5FcD02D342B8cf6eBA10Ef6E40d0dA90f` |
+| Guardian | `0x00004d58290854c5E9880F4b5B1993c6Ad8b0000` |
+| WBNB | `0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd` |
+| V2 router | `0xc9D63ddCB9549578057EAB6A83a543DdFEE2b8c3` |
+
+### Circuit measurements
+
+| Circuit | Gates | Inputs | Node ms | Chrome ms | Proof bytes | Verifier bytes | Verification gas |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| bid_validity | 4855 | 11 | 1032 | 1119 | 7616 | 17412 | 2295549 |
+| clearing | 21194 | 41 | 3028 | 3590 | 8384 | 17286 | 2463378 |
+| claim | 3891 | 8 | 654 | 713 | 7232 | 17286 | 2229605 |
+| dividend | 3967 | 9 | 680 | 677 | 7232 | 17287 | 2231062 |
+
+These are individual local samples. Node uses book B. Browser timing includes witness generation, with local verification also included in the clearing timer. Verification gas uses A fixtures and excludes deployment. Each verifier also depends on two linked libraries. [Proof ABI and domains](docs/PUBLIC_INPUTS.md).
+
+## Reproduce
+
+Use Node 22 or 24 and Forge on PATH. Install Chrome for the optional browser test. A network connection is needed for the CRS, compilers and fork. Commands below start at the repository root in a POSIX shell. Node scripts also work on Windows.
+
+```sh
+git submodule update --init
+npm ci --prefix circuits
+npm ci --prefix web
+npm --prefix circuits run smoke
+npm --prefix circuits run check
+npm --prefix circuits test
+cd contracts
+FOUNDRY_PROFILE=proofs forge build --sizes
+node link.mjs
+forge build --sizes --skip test script
+forge test --match-contract Offline -vv
+BSC_TESTNET_RPC_URL=https://bsc-testnet-rpc.publicnode.com forge test --match-contract ZeroBookFork -vv
+cd ../web
+npm run build
+node check.mjs
+npm run preview
+```
+
+The compiler wrapper normalizes Windows paths. No WSL or native prover is required. To intentionally regenerate artifacts and randomized fixture proofs, run `npm --prefix circuits run build` and then `npm --prefix circuits run fixtures`. Both web and Solidity tests consume the generated copies. Re-run both Foundry build profiles after changing verifiers.
+
+## Privacy and next steps
+
+The operator knows the orders. A public observer still sees participation, amounts, times and recipients. The encrypted note carries a tag so the operator does not receive the claim secret. The demo derives all test notes locally. Live use would require reliable private witness delivery, fresh keys, protection against copied orders and independent review. Explore threshold decryption and fixed-size claims. [Threat model](docs/THREAT_MODEL.md) · [Video script](docs/VIDEO_SCRIPT.md) · [Draft submission](docs/SUBMISSION_COPY.md)
+
+## Licensing
+
+| Component | License |
+|---|---|
+| Original code | [MIT](LICENSE) |
+| Flap interfaces, bases and adapted examples, flap-sh 29334f6 | MIT per upstream source headers |
+| Generated Solidity and verifier libraries, Aztec | Apache-2.0 |
+| noir_js and noir_wasm | MIT OR Apache-2.0 |
+| bb.js | MIT per npm metadata |
+| forge-std | MIT OR Apache-2.0 |
+| OpenZeppelin, solady, React and Vite | MIT |
+| TypeScript and Playwright | Apache-2.0 |

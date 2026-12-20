@@ -1,0 +1,4 @@
+[package]
+name = "decrypt"
+type = "bin"
+authors = []

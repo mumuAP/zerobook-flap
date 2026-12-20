@@ -1,0 +1,42 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.7.1
+      - run: npm ci --prefix circuits && npm ci --prefix web
+      - run: npm --prefix circuits run check && npm --prefix circuits test
+      - run: npm --prefix web run build
+      - working-directory: contracts
+        run: |
+          FOUNDRY_PROFILE=proofs forge build --sizes
+          node link.mjs
+          forge build --sizes --skip test script
+          forge test --match-contract Offline -vv
+      - name: BSC Testnet fork
+        working-directory: contracts
+        env:
+          BSC_TESTNET_RPC_URL: https://bsc-testnet-dataseed.bnbchain.org
+        run: |
+          set -o pipefail
+          for rpc in "$BSC_TESTNET_RPC_URL" https://bsc-testnet-rpc.publicnode.com https://data-seed-prebsc-1-s1.bnbchain.org:8545; do
+            if BSC_TESTNET_RPC_URL="$rpc" forge test --match-contract ZeroBookFork -vv 2>&1 | tee fork.log; then
+              grep -q '14 passed; 0 failed; 0 skipped' fork.log && exit 0
+              exit 1
+            fi
+            grep -Eqi 'missing trie node|failed to get|failed to (create|instantiate) fork|error sending request|timed out|429|502|503|504' fork.log || exit 1
+          done
+          exit 1

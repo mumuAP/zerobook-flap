@@ -1,0 +1,29 @@
+{
+  "version": "v1.3.0 · #149550481",
+  "tests": [
+    "PASS 01_fullJourney",
+    "PASS 02_forgedClearingProofReverts",
+    "PASS 03_omittedBidReverts",
+    "PASS 04_wrongPriceOrRaisedReverts",
+    "PASS 05_doubleClaimReverts",
+    "PASS 06_doubleDividendSameEpochReverts",
+    "PASS 07_claimRecipientFrontrunReverts",
+    "PASS 08_vaultFactoryRejectsForeignLauncher",
+    "PASS 09_timeoutRefund",
+    "PASS 10_launchFloor",
+    "PASS 11_bidRejections",
+    "PASS 12_defaultFullJourney",
+    "PASS 13_defaultFloorA",
+    "PASS 14_defaultFloorC"
+  ],
+  "pots": [
+    "0.569999999999999999",
+    "0.571185409913101488"
+  ],
+  "gas": [
+    "bid 2,424,401",
+    "settle 7,471,329",
+    "claim 2,398,686",
+    "dividend 2,297,572"
+  ]
+}
