@@ -1,7 +1,7 @@
 # ZeroBook Launch
 
 [![CI](https://github.com/mumuAP/zerobook-flap/actions/workflows/ci.yml/badge.svg)](https://github.com/mumuAP/zerobook-flap/actions/workflows/ci.yml)
-[Live demo](https://mumuap.github.io/zerobook-flap/) · [Step by step](https://mumuap.github.io/zerobook-flap/?demo=step) · [Autoplay](https://mumuap.github.io/zerobook-flap/?demo=auto) · [Test evidence](docs/TEST_RESULTS.md)
+[Live demo](https://mumuap.github.io/zerobook-flap/) · [Demo video](https://mumuap.github.io/zerobook-flap/demo.mp4) · [Step by step](https://mumuap.github.io/zerobook-flap/?demo=step) · [Autoplay](https://mumuap.github.io/zerobook-flap/?demo=auto) · [Test evidence](docs/TEST_RESULTS.md)
 
 A sealed Flap auction proves a single price and uses that same price for the opening pool, with proof-based claims and epoch dividends.
 

@@ -20,7 +20,7 @@ Our local BSC Testnet fork uses the real Flap Portal and PancakeSwap V2 bytecode
 Noir, Barretenberg UltraHonk, Grumpkin, Poseidon2, Solidity, Foundry, React, TypeScript, Vite
 
 **Links**  
-[Demo](https://mumuap.github.io/zerobook-flap/) · [Presenter](https://mumuap.github.io/zerobook-flap/?demo=step) · [Repository](https://github.com/mumuAP/zerobook-flap) · [Tests](https://github.com/mumuAP/zerobook-flap/actions/workflows/ci.yml)
+[Demo](https://mumuap.github.io/zerobook-flap/) · [Presenter](https://mumuap.github.io/zerobook-flap/?demo=step) · [Repository](https://github.com/mumuAP/zerobook-flap) · [Tests](https://github.com/mumuAP/zerobook-flap/actions/workflows/ci.yml) · [Demo video](https://mumuap.github.io/zerobook-flap/demo.mp4)
 
 ## X draft
 
