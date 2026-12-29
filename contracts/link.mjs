@@ -20,3 +20,13 @@ for(const label of ['Bid','Clearing','Claim','Dividend']){
  assert.match(code,/^[0-9a-f]+$/)
  writeFileSync('proof-out/'+label+'.json',JSON.stringify({code:'0x'+code,libs}))
 }
+
+// Keep fork fixture reads small on Forge versions that charge for each JSON buffer.
+for (const label of ['A','B','C']) {
+  const {id,bids}=JSON.parse(readFileSync('test/fixtures/'+label+'.json','utf8'))
+  assert.equal(bids.length,32)
+  bids.forEach((bid,i)=>{
+    assert.equal(BigInt(bid.pi[9]),BigInt(id))
+    writeFileSync('proof-out/book-'+id+'-'+i+'.json',JSON.stringify(bid))
+  })
+}

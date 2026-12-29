@@ -5,6 +5,24 @@
 
 A sealed Flap auction proves a single price and uses that same price for the opening pool, with proof-based claims and epoch dividends.
 
+**Flap integration implemented**
+
+- `encodeCreator` carries creator attribution into the atomic pool launch.
+- The paired launcher and vault factories report `lf-v1` and `pl-v1` via `factorySpecVersion()`.
+- `IVaultSchemas` supplies launcher and vault field definitions, including `launcherDataSchema()`. `ILauncherDescription.description()` exposes the launch description.
+- Built-in ZK relaying binds the recipient, `relayer`, `relayer_fee` and chain ID. A separate sender can sponsor gas for token refunds and dividend claims.
+
+**Evidence status** · Use **Live check** in this branch or run `npm --prefix web run verify:live`. The [BSC Testnet Portal](https://testnet.bscscan.com/address/0x000042108465206185A077Edc3F3fd2b49060000) is live. ZeroBook issuance and relayed claims have only been exercised on a local fork. No public deployment, Sourcify match or transaction receipt is claimed. [Read the checks](docs/PORTAL_CHECK.md).
+
+## Why ZeroBook Beats Standard Commit-Reveal
+
+| What becomes public | Standard commit-reveal | ZeroBook |
+|---|---|---|
+| Demand | Reveals link individual prices and sizes to bidding wallets. Observers can rebuild the revealed curve. | Equal deposits and ciphertexts remain on record. A proof checks the book and publishes one price, totals and an allocation root. |
+| Collection | Same-wallet claims can directly tie a payout to a bid. | A proof authorizes a fresh recipient. A relayer can submit the claim and pay gas. |
+
+Participation, amounts, recipients and timing remain visible. The operator can read orders. The demo intentionally uses publicly reproducible key material.
+
 ![Two views of the same auction](screenshots/01-overview.png)
 
 ## Try it
@@ -36,7 +54,9 @@ The Portal creates a launcher through the paired `lf-v1` factory. During settlem
 
 Book B sells 100 lots of 5,000 tokens at 30 ticks. Each tick is 0.001 tBNB. Pool quote / pool tokens = 3 / 500,000 = 0.000006 tBNB per token. This matches 0.030 / 5,000. The equality concerns the initial reserve ratio only.
 
-**Observed floor change.** At testnet block 149550481 the default requirement was $1,500 at $600 per tBNB. The original 2.3 tBNB book A and 1.0 tBNB book C both reverted. Tests 01 and 10 simulate a 50% multiplier through a privileged call confined to the fork. Test 12 launches book B under default conditions. Tests 13 and 14 assert the exact undiscounted reverts. No factory has been enabled externally.
+**Default floor.** At [block 151190649](https://testnet.bscscan.com/block/151190649), the Portal quoted $600 per tBNB. The 50% pool used by ZeroBook required $1,500 (2.5 tBNB), consistent with block 149550481. A 100% pool required $750 (1.25 tBNB). The 1 wei probe for the 50% pool returned `0xa32ef056` · `LaunchLiquidityTooLow(600, 1500000000000000000000)`. This is an intentional read-only failure.
+
+**Factory access.** On a local fork of block 151190578, both fresh factories reported `enabled=false` and 10,000 bps. Test 12 ran `newLauncher` and settled book B at 3 tBNB without admin enablement. Tests 13 and 14 rejected books A and C at the default floor. Tests 01 and 10 simulate a 50% multiplier through a privileged call confined to the fork. This supports permissionless use under the tested BSC Testnet rules. No live ZeroBook factory has been deployed or enabled by this project.
 
 [Flap integration guide](https://docs.flap.sh/en/flap/v2/developers/pool-launch/build-on-pool-launch) · [Address registry](https://docs.flap.sh/en/flap/v2/developers/deployed-contract-addresses) · [Pinned reference](https://github.com/flap-sh/FlapPoolLaunchVaultExample/tree/29334f689774f6b3a39720b3fc802ab0d6a61718)
 
@@ -75,6 +95,8 @@ Use Node 22 or 24 and Forge on PATH. Install Chrome for the optional browser tes
 git submodule update --init
 npm ci --prefix circuits
 npm ci --prefix web
+npm --prefix web run test:live
+npm --prefix web run verify:live
 npm --prefix circuits run smoke
 npm --prefix circuits run check
 npm --prefix circuits test
@@ -105,6 +127,7 @@ The operator knows the orders. A public observer still sees participation, amoun
 | Generated Solidity and verifier libraries, Aztec | Apache-2.0 |
 | noir_js and noir_wasm | MIT OR Apache-2.0 |
 | bb.js | MIT per npm metadata |
+| ethers | MIT |
 | forge-std | MIT OR Apache-2.0 |
 | OpenZeppelin, solady, React and Vite | MIT |
 | TypeScript and Playwright | Apache-2.0 |

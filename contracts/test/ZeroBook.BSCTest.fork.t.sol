@@ -7,10 +7,15 @@ import {ZeroBookLauncherFactory} from "src/zerobook/ZeroBookLauncherFactory.sol"
 import {ZeroBookVaultFactory} from "src/zerobook/ZeroBookVaultFactory.sol";
 import {ZeroBookVault} from "src/zerobook/ZeroBookVault.sol";
 import {IPortal, IPortalTypes} from "src/flap/IPortal.sol";
-import {Distribution} from "src/flap/Distribution.sol";
+import {Distribution, DistributionTarget} from "src/flap/Distribution.sol";
 import {ClonesUpgradeable} from "@openzeppelin-contracts-upgradeable/proxy/ClonesUpgradeable.sol";
 import {IERC20} from "@openzeppelin/token/ERC20/IERC20.sol";
 import {LaunchVaultAddresses} from "src/flap/LaunchVaultAddresses.sol";
+
+interface FactoryViews {
+    function vaultFactoryMultiplier(address factory) external view returns (bool, uint16);
+    function launchQuoteConfig(uint8 kind, address quote) external view returns (bool, uint256);
+}
 
 interface Pair {
     function token0() external view returns (address);
@@ -166,8 +171,11 @@ contract ZeroBookFork is Fixtures {
     }
 
     function fill() internal {
+        // Parse the same proofs in bounded buffers instead of copying the entire book per bid.
+        string memory prefix = string.concat("proof-out/book-", vm.toString(l.config().auctionId), "-");
         for (uint256 i; i < 32; i++) {
-            Proof memory p = get(string.concat(".bids[", vm.toString(i), "]"));
+            string memory row = vm.readFile(string.concat(prefix, vm.toString(i), ".json"));
+            Proof memory p = Proof(vm.parseJsonBytes(row, ".proof"), vm.parseJsonBytes32Array(row, ".pi"));
             address who = bidder(i);
             vm.deal(who, 1 ether);
             vm.prank(who);
@@ -245,12 +253,63 @@ contract ZeroBookFork is Fixtures {
         journey(true);
     }
 
+    // A config lookup alone does not prove access. Check BOTH flags before the actual Portal journey.
+    function assertNotEnabled() internal {
+        (bool le, uint16 lm) = portal.launcherFactoryMultiplier(address(lf));
+        (bool ve, uint16 vmul) = FactoryViews(portalAddr).vaultFactoryMultiplier(address(vf));
+        assertFalse(le);
+        assertFalse(ve);
+        assertEq(lm, 10000);
+        assertEq(vmul, 10000);
+        assertEq(lf.factorySpecVersion(), "lf-v1");
+        assertEq(vf.factorySpecVersion(), "pl-v1");
+        emit log("Both fresh factories disabled; no admin call");
+    }
+
+    // Independent V2 quote probe against the fork. Refuse unexpected rates, selectors or floors.
+    function defaultFloor() internal returns (uint256 required) {
+        (bool enabled, uint256 usd) = FactoryViews(portalAddr).launchQuoteConfig(0, address(0));
+        assertTrue(enabled);
+        assertEq(usd, 600 ether);
+        IPortalTypes.CreateTaxTokenParams memory p;
+        p.name = "ZeroBook";
+        p.symbol = "TEST";
+        p.meta = "meta";
+        p.totalSupply = 1_000_000 ether;
+        p.poolQuote = 1;
+        p.poolToken = p.totalSupply / 2;
+        p.salt = _mineSalt("ZeroBookProbe97");
+        p.buyTaxRate = 300;
+        p.sellTaxRate = 500;
+        p.taxDuration = 30 days;
+        p.antiFarmerDuration = 1 days;
+        p.feeConfigs = new IPortalTypes.FeeConfig[](1);
+        p.feeConfigs[0] = IPortalTypes.FeeConfig(IPortalTypes.FeeSlotType.DEFLATION, 10000, "");
+        Distribution memory d;
+        d.target = DistributionTarget.EXPLICIT;
+        d.strategy = address(this);
+        d.amount = uint128(p.totalSupply - p.poolToken);
+        IPortalTypes.CreatorBuyParams memory cb;
+        vm.prank(creator);
+        (bool ok, bytes memory reason) =
+            portalAddr.call{value: 1}(abi.encodeCall(IPortal.launchTaxTokenV2, (p, d, cb)));
+        assertFalse(ok);
+        assertEq(reason.length, 68);
+        assembly ("memory-safe") { required := mload(add(reason, 68)) }
+        assertEq(reason, abi.encodeWithSignature("LaunchLiquidityTooLow(uint256,uint256)", 600, required));
+        assertEq(required, 1500 ether);
+        emit log_named_uint("Default floor USD", required / 1 ether);
+    }
+
     function test_12_defaultFullJourney() public {
+        assertNotEnabled();
         load("B");
         journey(false);
     }
 
     function test_13_defaultFloorA() public {
+        assertNotEnabled();
+        assertEq(defaultFloor(), 1500 ether);
         ready();
         Proof memory p = get(".clearing");
         vm.expectRevert(
@@ -262,6 +321,7 @@ contract ZeroBookFork is Fixtures {
     }
 
     function test_14_defaultFloorC() public {
+        assertEq(defaultFloor(), 1500 ether);
         load("C");
         ready();
         Proof memory p = get(".clearing");
@@ -297,7 +357,18 @@ contract ZeroBookFork is Fixtures {
         assertEq(token.balanceOf(address(0xdead)), 0);
         epoch(1);
         Proof memory w = get(".winner");
+        address relay = addr(w.pi[5]);
+        address dest = addr(w.pi[4]);
+        assertTrue(relay != dest && relay != bidder(31) && dest != bidder(31));
+        assertEq(vm.getNonce(dest), 0);
+        assertEq(dest.code.length, 0);
+        assertEq(dest.balance, 0);
+        assertEq(token.balanceOf(dest), 0);
+        vm.prank(relay);
         claim(w);
+        assertEq(vm.getNonce(dest), 0);
+        emit log_named_uint("Relayed refund wei", dest.balance);
+        emit log_named_uint("Relayer fee wei", relay.balance);
         assertEq(token.balanceOf(addr(w.pi[4])), 50000 ether);
         if (legacy) assertEq(addr(w.pi[4]).balance, 0.77 ether - 1e14);
         else assertEq(addr(w.pi[4]).balance, 0.7 ether - 1e14);
@@ -309,11 +380,25 @@ contract ZeroBookFork is Fixtures {
         Proof memory f = get(".first");
         Proof memory s = get(".second");
         assertTrue(f.pi[3] != s.pi[3] && f.pi[5] != s.pi[5]);
+        assertEq(addr(f.pi[6]), relay);
+        assertTrue(addr(f.pi[5]) != relay && addr(f.pi[5]) != dest);
+        assertEq(addr(f.pi[5]).code.length, 0);
+        assertEq(vm.getNonce(addr(f.pi[5])), 0);
+        assertEq(addr(f.pi[5]).balance, 0);
+        vm.prank(relay);
         dividend(f);
+        assertEq(vm.getNonce(addr(f.pi[5])), 0);
         assertEq(addr(f.pi[5]).balance, v.epochPot(1) / 10);
         emit log_named_uint("dividend 1", addr(f.pi[5]).balance);
         epoch(2);
+        assertEq(addr(s.pi[6]), relay);
+        assertTrue(addr(s.pi[5]) != relay && addr(s.pi[5]) != dest);
+        assertEq(addr(s.pi[5]).code.length, 0);
+        assertEq(vm.getNonce(addr(s.pi[5])), 0);
+        assertEq(addr(s.pi[5]).balance, 0);
+        vm.prank(relay);
         dividend(s);
+        assertEq(vm.getNonce(addr(s.pi[5])), 0);
         assertEq(addr(s.pi[5]).balance, v.epochPot(2) / 10);
         emit log_named_uint("dividend 2", addr(s.pi[5]).balance);
     }
@@ -471,4 +556,3 @@ interface StateSnapshots {
 interface ProxyOwner {
     function owner() external view returns (address);
 }
-

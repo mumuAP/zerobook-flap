@@ -1,5 +1,5 @@
 {
-  "version": "v1.3.0 · #149550481",
+  "version": "v1.3.0 · #151190578",
   "tests": [
     "PASS 01_fullJourney",
     "PASS 02_forgedClearingProofReverts",
@@ -21,9 +21,9 @@
     "0.571185409913101488"
   ],
   "gas": [
-    "bid 2,424,401",
-    "settle 7,471,329",
-    "claim 2,398,686",
-    "dividend 2,297,572"
+    "bid 2,592,404",
+    "settle 7,771,785",
+    "claim 2,583,390",
+    "dividend 2,464,412"
   ]
 }

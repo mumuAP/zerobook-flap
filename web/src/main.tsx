@@ -4,6 +4,7 @@ import {inputs} from './protocol/publicInputs'
 import {portal,params} from './protocol/params'
 import evidence from './evidence.json'
 import './style.css'
+import {LivePortal} from './LivePortal'
 
 type Proof={pi:string[],ms:number,proof:string}
 type Summary={P:number,sold:number,raised:number,left:number,marginal:number,alloc:number[],price:string[],qty:string[]}
@@ -34,6 +35,7 @@ function App(){
  const [res,results]=useState<Record<string,Result>>({}),[book,summary]=useState<Summary>(),[fixture,reference]=useState<Proof[]>([])
  const [price,setPrice]=useState(42),[qty,setQty]=useState(10),[fee,setFee]=useState(false),[index,choose]=useState(31),[revealed,toggle]=useState(true),[progress,setProgress]=useState(0)
  const [running,play]=useState(auto)
+ const [live,showLive]=useState(false)
  const [elapsed,finished]=useState(-1)
  const valid=Number.isInteger(price)&&Number.isInteger(qty)&&price>0&&qty>0&&price*qty<=params.depositTicks
  function run(op:string){
@@ -51,6 +53,10 @@ function App(){
    }
    worker.onerror=ev=>{status(ev.message);warning(true);setBusy('');play(false)}
    const key=(ev:KeyboardEvent)=>{
+    if(document.getElementById('live-portal')){
+      if(ev.key==='Escape')showLive(false)
+      return
+    }
     if(ev.target instanceof HTMLInputElement||ev.target instanceof HTMLSelectElement)return
     if(/^[1-6]$/.test(ev.key))step(+ev.key-1)
     else if(ev.key==='ArrowRight')step(i=>Math.min(i+1,5))
@@ -84,8 +90,9 @@ function App(){
  const alloc=book?.alloc[index]??0,paid=alloc*(book?.P??0)/1000,refund=1-paid-(fee ? .0001 : 0)
  const r=res.reprove??res.verify
  const note=res.claim?.active===index?res.claim:undefined
- return <><header><div className="wrap top"><strong><svg width="32" height="32" viewBox="0 0 32 32"><path d="M3 6h25L4 26h25M5 16h22" fill="none" stroke="currentColor" strokeWidth="4"/></svg>ZeroBook <small>Launch</small></strong><span className="network">● &nbsp; BSC Testnet &nbsp; / &nbsp; Simulation</span><a href={repo}>GitHub ↗</a></div></header>
- <main className={mode?"wrap presenter":"wrap"} data-step={s+1}>
+ return <><header><div className="wrap top"><strong><svg width="32" height="32" viewBox="0 0 32 32"><path d="M3 6h25L4 26h25M5 16h22" fill="none" stroke="currentColor" strokeWidth="4"/></svg>ZeroBook <small>Launch</small></strong><span className="network">● &nbsp; BSC Testnet &nbsp; / &nbsp; {live?'Read only':'Simulation'}</span>
+ {!mode&&<button className="outline live-toggle" aria-expanded={live} onClick={()=>{showLive(!live);window.scrollTo(0,0)}}>{live?'← Demo':'Live check'}</button>}<a href={repo}>GitHub ↗</a></div></header>
+ {live?<LivePortal/>:<main className={mode?"wrap presenter":"wrap"} data-step={s+1}>
  <nav>{names.map((n,i)=><button key={n} className={s===i?'on':''} onClick={()=>go(i)}><small>0{i+1}</small> {n}</button>)}</nav>
  <div className="title"><div><label>FLAP POOL LAUNCH &nbsp; / &nbsp; {s===0?'PRIVACY COMPARISON':names[s].toUpperCase()}</label><h1>{titles[s]}</h1></div>
  {s===0?<button className="outline" onClick={()=>toggle(!revealed)}>{revealed?'◉  After reveal':'○  Before reveal'} ⇄</button>:<div className="tags"><b>REAL · Proofs</b><em>SIMULATED · Ledger</em></div>}</div>
@@ -115,7 +122,7 @@ function App(){
  <p>launchTaxTokenV2 <Hex v={portal}/></p>
  <div className="row">Pool quote <b>{book.raised/1000} tBNB</b></div><div className="row">Pool tokens <b>{(book.sold*5000).toLocaleString('en-US')}</b></div>
  <div className="row">Sold <b>{book.sold} lots</b></div>
- <p>Liquidity floor · 2.50 tBNB at $600 / tBNB</p><div className="bar"><div style={{width:Math.min(100,book.raised/25)+'%'}}/></div>
+ <p>Fork floor · 2.50 tBNB at $600 / tBNB</p><div className="bar"><div style={{width:Math.min(100,book.raised/25)+'%'}}/></div>
  <footer>80% Vault &nbsp; / &nbsp; 20% LP &nbsp; · &nbsp; {r?.matches?'Proof bound':'Awaiting proof'}</footer></article></section>}
  {s===3&&book&&<section><article><label>PRIVATE NOTE · DEMO OWNERSHIP</label><h2>Tokens + refund</h2>
  <select aria-label="Select note" value={index} onChange={ev=>{choose(+ev.target.value);setFee(false)}}>{book.alloc.map((n,i)=><option key={i} value={i}>Slot {i+1} · {n} lots {i===31&&res.bid?'· your bid':'· demo'}</option>)}</select>
@@ -131,10 +138,18 @@ function App(){
  <div className="row">Nullifier {res[i]?.id?<Hex v={res[i].id!}/>:'—'}</div>
  <p>Book B · slot {(res.claim?.active??31)+1} · {book?.alloc[res.claim?.active??31]} of {book?.sold} lots</p>
  {action('Prove epoch '+i,String(i),!!res[i])}{stats(res[i])}</article>)}</section>}
- {s===5&&<section><article><label>THREAT MODEL</label><h2>Who sees what?</h2><p>The public sees deposits, participants, settlement totals, recipients, amounts and timing.</p><p>The operator sees bids. The demo key is public. Proofs enforce clearing rules. Delay and relayers reduce correlation, without eliminating it.</p><p>32 slots · Sybils possible · Unaudited · No live transactions</p><p>Tests 01 and 10 use a simulated half-floor. Test 12 uses the default 2.5 tBNB minimum.</p><footer><a href={repo}>github.com/mumuAP/zerobook-flap ↗</a></footer></article>
+ {s===5&&<section><article><label>THREAT MODEL</label><h2>Who sees what?</h2><p>The public sees deposits, participants, settlement totals, recipients, amounts and timing.</p><p>The operator sees bids. The demo key is public. Proofs enforce clearing rules. Delay and relayers reduce correlation, without eliminating it.</p><p>32 slots · Sybils possible · Unaudited · No live transactions</p><p>Tests 01 and 10 use a simulated half-floor. Fork test 12 uses the default 2.5 tBNB minimum.</p><footer><a href={repo}>github.com/mumuAP/zerobook-flap ↗</a></footer></article>
  <article><label>BSC TESTNET FORK · {evidence.version}</label><h2>Fork results</h2><div className="tests">{evidence.tests.map(n=><div key={n}>{n}</div>)}</div><p className="gas">Gas · {evidence.gas.join(' · ')}</p><a href={repo+'/actions/workflows/ci.yml'}>View CI and commit ↗</a></article></section>}
  <div className="bottom"><span role="status" className={warn?'warn':busy?'pulse':''}>{busy?(busy==='reprove'?'Re-proving the changed book locally…':'Working locally · '+busy+'…'):msg||captions[s]}</span>
  <div><button onClick={()=>location.reload()}>Reset</button><button disabled={!s} onClick={()=>go(s-1)}>← Prev</button><button className="primary" disabled={s===5} onClick={()=>go(s+1)}>Next →</button></div></div>
- </main>{auto&&<div className="progress" style={{width:progress*100+'%'}}/>}</>
+ {!mode&&s===0&&<aside className="compare">
+ <h2>Why ZeroBook Beats Standard Commit-Reveal</h2>
+ <section>
+ <article className="amber"><label>STANDARD · PUBLIC REVEAL</label><p>Revealing price and size links orders to bidding wallets. Anyone can reconstruct the revealed demand curve.</p></article>
+ <article className="green"><label>ZEROBOOK · PROVEN CLEARING</label><p>A proof publishes one price and totals without opening individual bids. A relayer can pay gas for claims to fresh addresses.</p></article>
+ </section>
+ <p>Bidder addresses and transfers remain public. The operator sees orders. Anyone can decrypt the demo with its public key material.</p>
+ </aside>}
+ </main>}{auto&&<div className="progress" style={{width:progress*100+'%'}}/>}</>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
