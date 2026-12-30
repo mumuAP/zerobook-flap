@@ -14,11 +14,11 @@ A sealed Flap auction proves a single price and uses that same price for the ope
 
 ## BSC Testnet deployment · Chain 97
 
-**Two factories and four UltraHonk verifiers are deployed.** Sourcify reports `exact_match` for both creation and runtime code on all six contracts and their eight linked libraries. [All 14 receipts and proof checks](docs/PORTAL_CHECK.md#deployment-record).
+**14 contracts are deployed on the public BSC Testnet: two factories, four UltraHonk verifiers and eight linked libraries.** Both factories remain in their default Portal state, `enabled=false` with multiplier 10,000 bps. Sourcify reports `exact_match` for both creation and runtime code on all 14. [All 14 receipts and proof checks](docs/PORTAL_CHECK.md#deployment-record).
 
 **Auction scope** · Portal issuance, relayed claims and dividends ran only on a local fork. Book B requires 32 deposits of 1 tBNB and a one-day bidding period. No token was issued on the public testnet.
 
-Run `npm --prefix web run verify:live -- --require-deployed` to check receipts, code, factory pairing, verifier bindings, Portal settings and source matches. Run `npm --prefix web run verify:proofs` to replay four proofs using read-only calls. The **Live check** panel is in this branch. The hosted demo above follows `main`.
+Run `npm --prefix web run verify:live -- --require-deployed` to check receipts, code, factory pairing, verifier bindings, Portal settings and source matches. Run `npm --prefix web run verify:proofs` to replay four proofs using read-only calls. Open **Live check** on the [hosted demo](https://mumuap.github.io/zerobook-flap/) to read these deployments directly in your browser, without a wallet.
 
 | Contract | BSC Testnet address | Sourcify | Deployment transaction hash | Block |
 |---|---|---|---|---:|
