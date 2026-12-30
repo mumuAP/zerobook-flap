@@ -18,7 +18,16 @@ const wait=async text=>{
  await page.waitForFunction(x=>document.body.innerText.includes(x)||document.querySelector('[role=status].warn'),text)
  assert.ok((await page.locator('body').innerText()).includes(text),await page.locator('[role=status]').innerText())
 }
-const key=async n=>{await page.keyboard.press(String(n));await page.locator('[data-step="'+n+'"]').waitFor()}
+const key=async n=>{
+ await page.locator('[data-step]').waitFor()
+ for(let attempt=0;attempt<4;attempt++){
+  const target=page.locator('[data-step="'+n+'"]')
+  if(await target.isVisible())return
+  await page.keyboard.press(String(n))
+  try{await target.waitFor({timeout:5000});return}
+  catch(e){if(attempt===3)throw e}
+ }
+}
 const dir=online?'../tools/live':'../screenshots'
 mkdirSync(dir,{recursive:true})
 const snap=async n=>{
@@ -41,7 +50,8 @@ try{
  await click('Double-claim');await wait('Rejected · nullifier');console.log('double rejected')
  await key(5);await click('Prove epoch 1');await wait('✓ Verified');await click('Prove epoch 2');await page.locator('.result').nth(1).waitFor();await snap('05-dividends')
  await key(6);await snap('06-evidence')
- await page.goto(url+'?demo=step')
+ await page.goto(url+'?demo=step',{waitUntil:'networkidle'})
+ await page.locator('[data-step="1"]').waitFor()
  for(let i=1;i<=6;i++)await key(i)
  await key(1)
  for(let i=2;i<=6;i++){await click('Next →');await page.locator('[data-step="'+i+'"]').waitFor()}
