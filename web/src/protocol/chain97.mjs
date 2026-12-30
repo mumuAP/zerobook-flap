@@ -12,6 +12,7 @@ export const endpoints = [
 const zero = '0x' + '0'.repeat(40)
 const wad = 10n ** 18n
 const abi = new Interface([
+  'function verify(bytes,bytes32[]) view returns(bool)',
   'function version() view returns(string)',
   'function featureFlags() view returns(uint256)',
   'function SALT_LOCK_FEE() view returns(uint256)',

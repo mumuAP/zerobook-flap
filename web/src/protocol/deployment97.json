@@ -1,5 +1,30 @@
 {
   "chainId": 97,
-  "contracts": {},
+  "contracts": {
+    "BidVerifier": {
+      "address": "0xF0B8520b579fAC8eFF371Ab4447B35AA0A2369Ca",
+      "txHash": "0x86eecae20554951824d1bfb46733f5dede2a696dbdc341f3c4b0528fe9d56a4c"
+    },
+    "ClearingVerifier": {
+      "address": "0xca435780794E0C1a22D3B9E1fb5FAC559Da6a7e5",
+      "txHash": "0x7a090b71df9dc3ca5fa359599f95b33b2528b76c5e543eb00596743b47e7a112"
+    },
+    "ClaimVerifier": {
+      "address": "0xC426aB595cf721CeA685e6D0Af129Ae3985d4943",
+      "txHash": "0x3d034441e367a3cd5ea569b38deb0bfeb894b3a5f4ae62b0fa4c641cad5a493b"
+    },
+    "DividendVerifier": {
+      "address": "0xeda6FdFBD53f0536E29e6C2E49413786228E8ed2",
+      "txHash": "0x1280b52ca9855a337a275e94faa9662a300d5899e65d2d9198006eae0c2a5cbd"
+    },
+    "ZeroBookLauncherFactory": {
+      "address": "0x97c568a1FAcfEC56a073EF4234F11dCbB99d3D9A",
+      "txHash": "0xcd0e45593c59a962b830dde8526390992134e5355ade85acfadfa9589ddb6f67"
+    },
+    "ZeroBookVaultFactory": {
+      "address": "0x9ac7D09eA203C70af6D67A45E33Ca3BAd0df60b9",
+      "txHash": "0x70ceb9fa5443edbaab00948b2dc9aebb06ffaa75878ea6b4bd24c0be36f608fa"
+    }
+  },
   "transactions": {}
 }

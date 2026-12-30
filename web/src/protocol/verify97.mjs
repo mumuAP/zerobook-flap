@@ -107,10 +107,12 @@ export async function inspectDeployment(state,manifest){
     const address=getAddress(entry.address)
     check(!Object.values(addresses).includes(address),'Repeated address')
     addresses[name]=address
-    const bytes=await state.code(address)
-    const record={name,address,bytes,source:await source(address)}
-    if(entry.txHash){
-      const {r,tx}=await receipt(state,entry.txHash)
+    const [bytes,sourceStatus,creation]=await Promise.all([
+      state.code(address),source(address),entry.txHash?receipt(state,entry.txHash):null
+    ])
+    const record={name,address,bytes,source:sourceStatus}
+    if(creation){
+      const {r,tx}=creation
       check(tx.to===null && getAddress(r.contractAddress)===address,'Wrong creation receipt')
       record.txHash=entry.txHash
     }
@@ -136,5 +138,7 @@ export async function verifyLive(manifest){
   const state=await readPortal()
   const live=await inspectDeployment(state,manifest)
   return {endpoint:state.endpoint,...state.info,...live,
-    status:live.contracts.length?'Only listed records checked':'No ZeroBook deployment supplied. No Sourcify or receipt claim.'}
+    status:live.contracts.length===names.length && live.contracts.every(c=>c.txHash && c.source==='exact_match')
+      ? 'Six creation receipts confirmed. Both factories are paired and all four verifiers are bound. Sourcify matched creation and runtime code exactly.'
+      : live.contracts.length?'Only listed records checked':'No ZeroBook deployment supplied. No Sourcify or receipt claim.'}
 }

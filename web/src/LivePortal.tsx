@@ -29,12 +29,13 @@ function Records({data}:{data:Data}){
   <label>ZEROBOOK · TESTNET EVIDENCE</label>
   <h2>{data.contracts.length} / 6 contracts checked</h2>
   <p>{data.status}</p>
-  {!data.contracts.length&&<small>No live launcher, claim or dividend receipts to display. The demo uses simulated transfers.</small>}
-  {data.contracts.map(c=><div className="record" key={c.name}>
-    <b>{c.name} · {c.bytes} bytes</b> {address(c.address)}
-    <p>Sourcify · {c.source} {c.txHash&&link('tx/'+c.txHash,'Deployment')}</p>
+  {!data.transactions.length&&<small>Portal issuance, relayed claims and dividends have only been tested on a local fork.</small>}
+  <div className="deployments">{data.contracts.map(c=><div className="record" key={c.name}>
+    <div className="contract-title"><b>{c.name}</b> <small>{c.bytes} bytes</small></div>
+    <div className="contract-address">{address(c.address)}</div>
+    <div className="contract-links"><a href={'https://sourcify.dev/server/v2/contract/97/'+c.address} target="_blank" rel="noreferrer">Sourcify · {c.source} ↗</a> {c.txHash&&link('tx/'+c.txHash,'Deployment')}</div>
     {c.spec&&<p>{c.spec} · Enabled {String(c.enabled)} · Multiplier {c.bps} bps</p>}
-  </div>)}
+  </div>)}</div>
   {data.transactions.map(t=><div className="record" key={t.hash}>
     {link('tx/'+t.hash,t.method+' · #'+t.block)}
     {t.launcher&&<p>{address(t.launcher)} · <a href={'https://abc.flap.sh/launcher/'+t.launcher+'?chain=bnb-testnet'} target="_blank" rel="noreferrer">Open Flap ↗</a></p>}
@@ -58,7 +59,7 @@ export function LivePortal(){
     <h1>Live BSC Portal &amp; Testnet Verifier</h1></div>
     <button className="primary" disabled={loading} onClick={()=>{setData(undefined);setError('');retry(n=>n+1)}}>{loading?'Checking…':error?'Retry':'Refresh'}</button>
    </div>
-   {loading&&<p role="status" className="pulse">Reading the Portal and comparing two pool sizes…</p>}
+   {loading&&<p role="status" className="pulse">Checking the Portal, deployment receipts and Sourcify records…</p>}
    {error&&<p role="alert" className="warn">Live check unavailable. {error}</p>}
    {data&&<>
     <div className="block" role="status">{link('block/'+data.height,'Block #'+data.height)} · {data.time.replace('T',' ').replace('.000Z',' UTC')} · {new URL(data.endpoint).host}</div>
@@ -79,7 +80,7 @@ export function LivePortal(){
       <div className="row">Runtime code <b>{data.portalBytes.toLocaleString('en-US')} bytes</b></div>
       <div className="row">Feature flags <b>{data.flags}</b></div>
       <div className="row">Salt lock fee <b>{data.saltFee} tBNB</b></div>
-      <p>These reads check the default floor. Factory-specific settings require deployed addresses.</p>
+      <p>These reads check the default floor. Factory settings are listed below with each deployed factory.</p>
      </article>
     </section>
     <Records data={data}/>

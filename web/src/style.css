@@ -81,3 +81,12 @@ details{font-size:14px;cursor:pointer}
 .compare h2{font-size:24px;margin-bottom:16px}
 .live-toggle{padding:6px 13px;font-size:15px;color:var(--mint);border-color:#29624f}
 @media(max-width:600px){.top strong small{display:none}.top{gap:6px}.top strong{font-size:20px}.live-toggle{padding:7px}.top a{font-size:14px}.live .row{font-size:14px}.live .title{margin-top:16px}}
+.deployments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));column-gap:32px}
+.deployments .record{min-width:0;border-top:1px solid var(--line);margin-top:18px;padding-top:15px}
+.contract-title,.contract-links{display:flex;justify-content:space-between;align-items:baseline;column-gap:8px;flex-wrap:wrap}
+.contract-title b{color:inherit}
+.contract-address{margin:7px 0;font:14px/1.5 Consolas,monospace}
+.contract-address a{color:#bfcbcf;font-weight:400}
+.contract-links{font-size:14px}
+.deployments .record p{font:14px/1.5 Consolas,monospace;margin-top:8px}
+@media(max-width:500px){.contract-address{font-size:12px}.contract-links{font-size:13px}}
