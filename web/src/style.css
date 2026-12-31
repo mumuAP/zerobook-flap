@@ -90,3 +90,9 @@ details{font-size:14px;cursor:pointer}
 .contract-links{font-size:14px}
 .deployments .record p{font:14px/1.5 Consolas,monospace;margin-top:8px}
 @media(max-width:500px){.contract-address{font-size:12px}.contract-links{font-size:13px}}
+
+.judge-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.judge-row{border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.judge-row h3{font-size:17px;margin:0 0 10px}
+.judge-row p{font-size:14px;margin:8px 0;overflow-wrap:anywhere}
+@media(max-width:900px){.judge-list{grid-template-columns:1fr}}

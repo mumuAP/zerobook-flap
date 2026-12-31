@@ -1,3 +1,4 @@
+import {JudgeEvidence} from './JudgeEvidence'
 import {useEffect,useState} from 'react'
 import {verifyLive} from './protocol/verify97.mjs'
 import deployment from './protocol/deployment97.json'
@@ -91,5 +92,6 @@ export function LivePortal(){
     <p>Test 12 created a launcher and settled Book B at 3 tBNB with both factories disabled (10,000 bps each). No admin action was needed on this fork.</p>
     <p>A separate relayer submitted the token claim and two dividend claims. The three recipients kept nonce zero. These results come from a simulation. Live issuance remains untested.</p>
    </article>
+   <JudgeEvidence/>
  </main>
 }
