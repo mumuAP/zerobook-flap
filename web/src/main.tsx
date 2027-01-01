@@ -5,6 +5,7 @@ import {portal,params} from './protocol/params'
 import evidence from './evidence.json'
 import './style.css'
 import {LivePortal} from './LivePortal'
+import {JudgePath} from './JudgePath'
 
 type Proof={pi:string[],ms:number,proof:string}
 type Summary={P:number,sold:number,raised:number,left:number,marginal:number,alloc:number[],price:string[],qty:string[]}
@@ -31,11 +32,12 @@ function Chart({data,P=23,mask=false}:{data?:Pick<Summary,"price"|"qty">,P?:numb
  <g fill="#bfcbce" fontSize="13"><text x="12" y="124">1 tick</text><text x={12+(P-1)*450/max} textAnchor="middle" y="124">P = {P}</text><text x="462" textAnchor="end" y="124">{max} ticks</text></g></svg>
 }
 function App(){
- const [s,step]=useState(0),[busy,setBusy]=useState(''),[msg,status]=useState(''),[warn,warning]=useState(false)
+ const [s,step]=useState(()=>{const n=Number(query.get('step'));return Number.isInteger(n)&&n>=1&&n<=6?n-1:0}),[busy,setBusy]=useState(''),[msg,status]=useState(''),[warn,warning]=useState(false)
  const [res,results]=useState<Record<string,Result>>({}),[book,summary]=useState<Summary>(),[fixture,reference]=useState<Proof[]>([])
  const [price,setPrice]=useState(42),[qty,setQty]=useState(10),[fee,setFee]=useState(false),[index,choose]=useState(31),[revealed,toggle]=useState(true),[progress,setProgress]=useState(0)
  const [running,play]=useState(auto)
- const [live,showLive]=useState(false)
+ const [live,showLive]=useState(query.get('live')==='1')
+ const [judge,showJudge]=useState(query.get('judge')==='1')
  const [elapsed,finished]=useState(-1)
  const valid=Number.isInteger(price)&&Number.isInteger(qty)&&price>0&&qty>0&&price*qty<=params.depositTicks
  function run(op:string){
@@ -53,8 +55,8 @@ function App(){
    }
    worker.onerror=ev=>{status(ev.message);warning(true);setBusy('');play(false)}
    const key=(ev:KeyboardEvent)=>{
-    if(document.getElementById('live-portal')){
-      if(ev.key==='Escape')showLive(false)
+    if(document.getElementById('live-portal')||document.getElementById('judge-path')){
+      if(ev.key==='Escape'){showLive(false);showJudge(false)}
       return
     }
     if(ev.target instanceof HTMLInputElement||ev.target instanceof HTMLSelectElement)return
@@ -90,9 +92,9 @@ function App(){
  const alloc=book?.alloc[index]??0,paid=alloc*(book?.P??0)/1000,refund=1-paid-(fee ? .0001 : 0)
  const r=res.reprove??res.verify
  const note=res.claim?.active===index?res.claim:undefined
- return <><header><div className="wrap top"><strong><svg width="32" height="32" viewBox="0 0 32 32"><path d="M3 6h25L4 26h25M5 16h22" fill="none" stroke="currentColor" strokeWidth="4"/></svg>ZeroBook <small>Launch</small></strong><span className="network">● &nbsp; BSC Testnet &nbsp; / &nbsp; {live?'Read only':'Simulation'}</span>
- {!mode&&<button className="outline live-toggle" aria-expanded={live} onClick={()=>{showLive(!live);window.scrollTo(0,0)}}>{live?'← Demo':'Live check'}</button>}<a href={repo}>GitHub ↗</a></div></header>
- {live?<LivePortal/>:<main className={mode?"wrap presenter":"wrap"} data-step={s+1}>
+ return <><header><div className="wrap top"><strong><svg width="32" height="32" viewBox="0 0 32 32"><path d="M3 6h25L4 26h25M5 16h22" fill="none" stroke="currentColor" strokeWidth="4"/></svg>ZeroBook <small>Launch</small></strong><span className="network">● &nbsp; BSC Testnet &nbsp; / &nbsp; {judge&&!mode?'Judge path':live?'Read only':'Simulation'}</span>
+ {!mode&&<button className="outline live-toggle" aria-expanded={judge} onClick={()=>{showJudge(!judge);showLive(false);window.scrollTo(0,0)}}>{judge?'← Demo':'Judge path'}</button>}{!mode&&<button className="outline live-toggle" aria-expanded={live} onClick={()=>{showLive(!live);showJudge(false);window.scrollTo(0,0)}}>{live?'← Demo':'Live check'}</button>}<a href={repo}>GitHub ↗</a></div></header>
+ {judge&&!mode?<JudgePath openLive={()=>{showJudge(false);showLive(true);window.scrollTo(0,0)}}/>:live?<LivePortal/>:<main className={mode?"wrap presenter":"wrap"} data-step={s+1}>
  <nav>{names.map((n,i)=><button key={n} className={s===i?'on':''} onClick={()=>go(i)}><small>0{i+1}</small> {n}</button>)}</nav>
  <div className="title"><div><label>FLAP POOL LAUNCH &nbsp; / &nbsp; {s===0?'PRIVACY COMPARISON':names[s].toUpperCase()}</label><h1>{titles[s]}</h1></div>
  {s===0?<button className="outline" onClick={()=>toggle(!revealed)}>{revealed?'◉  After reveal':'○  Before reveal'} ⇄</button>:<div className="tags"><b>REAL · Proofs</b><em>SIMULATED · Ledger</em></div>}</div>

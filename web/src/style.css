@@ -96,3 +96,15 @@ details{font-size:14px;cursor:pointer}
 .judge-row h3{font-size:17px;margin:0 0 10px}
 .judge-row p{font-size:14px;margin:8px 0;overflow-wrap:anywhere}
 @media(max-width:900px){.judge-list{grid-template-columns:1fr}}
+.judge>p{max-width:900px}
+.judge .judge-row h3{margin-top:6px}
+.judge-links{display:flex;flex-wrap:wrap;gap:14px}
+.linklike{padding:0;color:var(--mint);font-weight:600}
+.linklike:hover{text-decoration:underline;background:none}
+.proof-checks{margin-top:18px}
+.proof-checks .proof-table{overflow-x:auto;margin-top:14px}
+.proof-checks td,.proof-checks th{white-space:normal;padding:8px 9px}
+.proof-checks .ok{color:var(--mint)}
+.proof-checks code,.judge code{font-size:14px}
+.judge ul{color:#bfcbcf;padding-left:20px}
+.judge li{margin:6px 0}

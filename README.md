@@ -1,7 +1,7 @@
 # ZeroBook Launch
 
 [![CI](https://github.com/mumuAP/zerobook-flap/actions/workflows/ci.yml/badge.svg)](https://github.com/mumuAP/zerobook-flap/actions/workflows/ci.yml)
-[Live demo](https://mumuap.github.io/zerobook-flap/) · [Demo video](https://mumuap.github.io/zerobook-flap/demo-v2.mp4) · [Original demo video](https://mumuap.github.io/zerobook-flap/demo.mp4) · [Step by step](https://mumuap.github.io/zerobook-flap/?demo=step) · [Autoplay](https://mumuap.github.io/zerobook-flap/?demo=auto) · [Test evidence](docs/TEST_RESULTS.md) · [Evidence for judges](#evidence-for-judges)
+[Live demo](https://mumuap.github.io/zerobook-flap/) · [Demo video](https://mumuap.github.io/zerobook-flap/demo-v2.mp4) · [Original demo video](https://mumuap.github.io/zerobook-flap/demo.mp4) · [Step by step](https://mumuap.github.io/zerobook-flap/?demo=step) · [Autoplay](https://mumuap.github.io/zerobook-flap/?demo=auto) · [Test evidence](docs/TEST_RESULTS.md) · [Evidence for judges](#evidence-for-judges) · [Judge path](https://mumuap.github.io/zerobook-flap/?judge=1)
 
 A sealed Flap auction proves a single price and uses that same price for the opening pool, with proof-based claims and epoch dividends.
 
@@ -11,6 +11,19 @@ A sealed Flap auction proves a single price and uses that same price for the ope
 - The paired launcher and vault factories report `lf-v1` and `pl-v1` via `factorySpecVersion()`.
 - `IVaultSchemas` supplies launcher and vault field definitions, including `launcherDataSchema()`. `ILauncherDescription.description()` exposes the launch description.
 - Built-in ZK relaying binds the recipient, `relayer`, `relayer_fee` and chain ID. A separate sender can sponsor gas for token refunds and dividend claims.
+
+## Judge path
+
+Open the [judge path](https://mumuap.github.io/zerobook-flap/?judge=1). It needs no wallet and takes about three minutes. It maps the four provisional Flap track criteria to pages and checks you can open yourself, and it has a **Run judge checks** button.
+
+| Flap criterion | Where to look | What you can check |
+|---|---|---|
+| Flap Pool Launch integration | [Live check](https://mumuap.github.io/zerobook-flap/?live=1), [fork test 12](contracts/test/ZeroBook.BSCTest.fork.t.sol#L304) | Both factories are on BSC Testnet and report `lf-v1` and `pl-v1`; the launcher factory points to the official Portal v1.3.0. On the local fork, settlement calls `launchTaxTokenV2` and the pool opens at the clearing price. |
+| Privacy design | [Overview](https://mumuap.github.io/zerobook-flap/?step=1), [Evidence](https://mumuap.github.io/zerobook-flap/?step=6), [threat model](docs/THREAT_MODEL.md) | Bids are encrypted and never revealed. Equal deposits hide order size. The clearing proof binds one price to every stored commitment, including losing bids. |
+| Originality and utility | [Clear & launch](https://mumuap.github.io/zerobook-flap/?step=3), [Dividends](https://mumuap.github.io/zerobook-flap/?step=5) | There is no reveal phase, so losing bids and the demand curve stay hidden after settlement. The opening pool price equals the proven clearing price. Trading-tax revenue is shared by epoch with fresh recipients. |
+| Working prototype | [Seal bid](https://mumuap.github.io/zerobook-flap/?step=2), [Claim](https://mumuap.github.io/zerobook-flap/?step=4), [CI](https://github.com/mumuAP/zerobook-flap/actions/workflows/ci.yml) | The browser generates and verifies real UltraHonk proofs. The deployed verifiers accept the original proofs and reject modified ones. The full flow ran on a local BSC Testnet fork. |
+
+**Run judge checks** sends read-only `eth_call` requests to the four verifiers deployed on BSC Testnet. Each verifier receives the original Book B proof and the same proof with one bit changed. A passing run shows 4/4: every original proof is accepted and every modified proof is rejected. The page shows the block number and RPC used. It needs no wallet, signature or test BNB. The command-line equivalent is `npm --prefix web run verify:proofs`.
 
 ## Evidence for judges
 
