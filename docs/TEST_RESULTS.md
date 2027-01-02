@@ -437,3 +437,14 @@ status [
   'The browser proves locally. The ledger is simulated. Inspect the fork tests on GitHub.'
 ]
 ```
+
+## Local follow-up · 2027-01-02
+
+This follow-up ran on the cloud Linux environment with Node 24.24.0 and Foundry 1.7.1. It did not deploy contracts, send public transactions, or change the HackQuest page.
+
+- Circuit tests: 29 passed, including claim-package round trip, missing package, tampered package, wrong nonce and key-backup recovery.
+- Offline contract tests: 7 passed.
+- Fork tests at BSC Testnet block 152004096: 21 passed, 0 failed, 0 skipped.
+- Book B package publication, missing-package rejection, tamper rejection and a post-settlement claim passed on the fork.
+- Cheaper books: D8 raised 3.84 tBNB with 8 bidders and 8.005 tBNB locked; D6 raised 3.84 tBNB with 6 bidders; D3 raised 2.60 tBNB with 3 bidders; D2 raised 0.20 tBNB and settlement reverted.
+- Browser checks: the existing demo path passed, and a two-session recover flow generated a key, bid, restored the backup and package, and proved a claim. The ledger remained simulated.

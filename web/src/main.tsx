@@ -9,7 +9,9 @@ import {JudgePath} from './JudgePath'
 
 type Proof={pi:string[],ms:number,proof:string}
 type Summary={P:number,sold:number,raised:number,left:number,marginal:number,alloc:number[],price:string[],qty:string[]}
-type Result={op:string,message?:string,error?:string,kind?:keyof typeof inputs,proof?:Proof,summary?:Summary,recipient?:string,id?:string,rejected?:boolean,matches?:boolean,active?:number}
+type Result={op:string,message?:string,error?:string,kind?:keyof typeof inputs,proof?:Proof,summary?:Summary,recipient?:string,id?:string,rejected?:boolean,matches?:boolean,active?:number,backup?:unknown,pack?:unknown,packageRoot?:string,plain?:{slot:number,alloc:number,price:number,sold:number,refundWei:string,allocRoot:string}}
+const download=(name:string,data:unknown)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+const readJson=async(file:File)=>JSON.parse(await file.text())
 const publicExample={price:Array.from({length:32},(_,i)=>String(i<20?2+(i*13)%19:i<24?30:[32,34,36,38,39,40,41,42][i-24])),qty:Array.from({length:32},(_,i)=>String(i<20?3+(i*7)%15:[8,10,12,10,7,8,9,10,11,12,13,10][i-20]))}
 const query=new URLSearchParams(location.search),mode=query.get('demo'),auto=mode==='auto',fast=query.get('speed')==='fast'
 const names=['Overview','Seal bid','Clear & launch','Claim','Dividends','Evidence']
@@ -39,10 +41,13 @@ function App(){
  const [live,showLive]=useState(query.get('live')==='1')
  const [judge,showJudge]=useState(query.get('judge')==='1')
  const [elapsed,finished]=useState(-1)
+ const [passphrase,setPassphrase]=useState('local-demo-passphrase')
+ const [backup,setBackup]=useState<unknown>(),[pack,setPack]=useState<unknown>(),[plain,setPlain]=useState<Result['plain']>()
+ const [recover,showRecover]=useState(query.get('recover')==='1')
  const valid=Number.isInteger(price)&&Number.isInteger(qty)&&price>0&&qty>0&&price*qty<=params.depositTicks
- function run(op:string){
+ function run(op:string,extra:Record<string,unknown>={}){
    setBusy(op);status('');warning(false)
-   worker.postMessage({op,price,qty,fee:op==='claim'&&fee?'100000000000000':'0',index})
+   worker.postMessage({op,price,qty,fee:(op==='claim'||op==='restoreClaim')&&fee?'100000000000000':'0',index,passphrase,...extra})
  }
  useEffect(()=>{
    fetch(import.meta.env.BASE_URL+'fixtures/B.json').then(r=>r.json()).then(x=>reference(x.bids)).catch(()=>status('Fixture unavailable'))
@@ -51,6 +56,9 @@ function App(){
      if(r.error){play(false);return}
      if(r.summary)summary(r.summary)
      if(r.op==='bid'){summary(undefined);results({})}
+     if(r.backup){setBackup(r.backup);download('zerobook-key-backup.json',r.backup)}
+     if(r.pack){setPack(r.pack);download('zerobook-claim-package.json',r.pack)}
+     if(r.plain)setPlain(r.plain)
      if(r.proof)results(prev=>({...prev,[r.op]:r}))
    }
    worker.onerror=ev=>{status(ev.message);warning(true);setBusy('');play(false)}
@@ -93,8 +101,25 @@ function App(){
  const r=res.reprove??res.verify
  const note=res.claim?.active===index?res.claim:undefined
  return <><header><div className="wrap top"><strong><svg width="32" height="32" viewBox="0 0 32 32"><path d="M3 6h25L4 26h25M5 16h22" fill="none" stroke="currentColor" strokeWidth="4"/></svg>ZeroBook <small>Launch</small></strong><span className="network">● &nbsp; BSC Testnet &nbsp; / &nbsp; {judge&&!mode?'Judge path':live?'Read only':'Simulation'}</span>
- {!mode&&<button className="outline live-toggle" aria-expanded={judge} onClick={()=>{showJudge(!judge);showLive(false);window.scrollTo(0,0)}}>{judge?'← Demo':'Judge path'}</button>}{!mode&&<button className="outline live-toggle" aria-expanded={live} onClick={()=>{showLive(!live);showJudge(false);window.scrollTo(0,0)}}>{live?'← Demo':'Live check'}</button>}<a href={repo}>GitHub ↗</a></div></header>
- {judge&&!mode?<JudgePath openLive={()=>{showJudge(false);showLive(true);window.scrollTo(0,0)}}/>:live?<LivePortal/>:<main className={mode?"wrap presenter":"wrap"} data-step={s+1}>
+ {!mode&&<button className="outline live-toggle" aria-expanded={judge} onClick={()=>{showJudge(!judge);showLive(false);showRecover(false);window.scrollTo(0,0)}}>{judge?'← Demo':'Judge path'}</button>}{!mode&&<button className="outline live-toggle" aria-expanded={live} onClick={()=>{showLive(!live);showJudge(false);showRecover(false);window.scrollTo(0,0)}}>{live?'← Demo':'Live check'}</button>}{!mode&&<button className="outline live-toggle" aria-expanded={recover} onClick={()=>{showRecover(!recover);showJudge(false);showLive(false);window.scrollTo(0,0)}}>{recover?'← Demo':'Recover'}</button>}<a href={repo}>GitHub ↗</a></div></header>
+ {judge&&!mode?<JudgePath openLive={()=>{showJudge(false);showLive(true);window.scrollTo(0,0)}}/>:live?<LivePortal/>:recover?<main className="wrap" data-step="recover">
+ <div className="title"><div><label>RECOVER · SIMULATED LEDGER</label><h1>Restore a key and claim package</h1></div><div className="tags"><b>REAL · Proofs</b><em>SIMULATED · Ledger</em></div></div>
+ <section><article><label>SECOND BROWSER · IMPORT</label><h2>Bring your own backup</h2>
+ <p>This page is a simulated ledger. It does not connect a wallet or send a public transaction. Import the encrypted key backup and the encrypted claim package downloaded from the first browser.</p>
+ <label>Passphrase<input type="password" value={passphrase} onChange={ev=>setPassphrase(ev.target.value)}/></label>
+ <label>Key backup<input aria-label="Key backup" type="file" accept="application/json" onChange={async ev=>{const file=ev.target.files?.[0];if(file)setBackup(await readJson(file))}}/></label>
+ <label>Claim package<input aria-label="Claim package" type="file" accept="application/json" onChange={async ev=>{const file=ev.target.files?.[0];if(file)setPack(await readJson(file))}}/></label>
+ <button className="primary" disabled={!!busy||!backup||!pack} onClick={()=>run('import',{backup,pack})}>Import backup and package</button>
+ {plain&&<><div className="row">Slot <b>{plain.slot+1}</b></div><div className="row">Allocation <b>{plain.alloc} lots</b></div><div className="row">Refund <b>{(Number(plain.refundWei)/1e18).toFixed(4)} tBNB</b></div>
+ <button className="primary" disabled={!!busy} onClick={()=>run('restoreClaim')}>Prove restored claim</button>
+ {plain.alloc>0&&<button className="outline" disabled={!!busy} onClick={()=>run('restoreDividend')}>Prove restored dividend</button>}</>}
+ {stats(res.restoreClaim||res.restoreDividend)}</article>
+ <article className="amber"><label>HONEST LIMITS</label><h2>Still a simulation</h2>
+ <p>The restored proof is real UltraHonk. Balances, recipients and settlement are simulated in this browser. A local fork test publishes the same style of encrypted packages before settlement. No public Portal launch is claimed.</p>
+ <p>The operator still sees bids. The public demo clearing key remains public. A bidder who loses both the key backup and the claim package cannot reconstruct the path from public data alone.</p>
+ <button className="outline" onClick={()=>{showRecover(false);window.scrollTo(0,0)}}>Back to demo</button></article></section>
+ <div className="bottom"><span role="status" className={warn?'warn':busy?'pulse':''}>{busy?'Working locally · '+busy+'…':msg||'Import a backup from another browser session. The ledger is simulated.'}</span></div>
+ </main>:<main className={mode?"wrap presenter":"wrap"} data-step={s+1}>
  <nav>{names.map((n,i)=><button key={n} className={s===i?'on':''} onClick={()=>go(i)}><small>0{i+1}</small> {n}</button>)}</nav>
  <div className="title"><div><label>FLAP POOL LAUNCH &nbsp; / &nbsp; {s===0?'PRIVACY COMPARISON':names[s].toUpperCase()}</label><h1>{titles[s]}</h1></div>
  {s===0?<button className="outline" onClick={()=>toggle(!revealed)}>{revealed?'◉  After reveal':'○  Before reveal'} ⇄</button>:<div className="tags"><b>REAL · Proofs</b><em>SIMULATED · Ledger</em></div>}</div>
@@ -112,7 +137,10 @@ function App(){
  <p className={valid?'':'warn'}>{price*qty} / 1,000 ticks · {valid?'Within deposit':'Enter positive lots and ticks within budget'}</p>
  <div className="bar"><div style={{width:Math.min(100,price*qty/10)+'%'}}/></div>
  <p>Everyone locks 1.000 tBNB. The public demo key lets anyone decrypt this example.</p>
- {action('Generate secret','secret',!!res.bid,true)} {action('Encrypt & prove','bid',!valid||!!res.bid)}</article>
+ {action('Generate secret','secret',!!res.bid,true)} {action('Encrypt & prove','bid',!valid||!!res.bid)}
+ <label>Backup passphrase<input type="password" value={passphrase} onChange={ev=>setPassphrase(ev.target.value)}/></label>
+ <button className="outline" disabled={!!busy} onClick={()=>run('backup')}>Download encrypted key backup</button>
+ <p>Generate your own key in this browser, download the encrypted backup, then restore it later from Recover. The public demo seed is still available for the reproducible walkthrough. This ledger is simulated.</p></article>
  <article><label>02 / ULTRAHONK · WASM</label><h2>{res.bid?'32 sealed bids':'31 demo bids + your slot'}</h2>
  <p>Grumpkin encrypts the order and a tag. The original claim secret stays in the worker.</p>
  {stats(res.bid)}{action('Tamper with ciphertext','tamper',!res.bid,true)}</article></section>}
@@ -131,7 +159,10 @@ function App(){
  <div className="row">Token allocation <b>{alloc*5000}</b></div><div className="row">Cost <b>{paid} tBNB</b></div>
  <p><input type="checkbox" disabled={paid>=1} checked={fee} onChange={ev=>setFee(ev.target.checked)}/> Relayer fee · 0.0001 tBNB</p>
  <div className="row">Refund <b>{refund.toFixed(4)} tBNB</b></div>
- {action('Prove claim','claim',refund<0)} {action('Double-claim','double',!note,true)}</article>
+ {action('Prove claim','claim',refund<0)} {action('Double-claim','double',!note,true)}
+ {action('Commit claim packages','packages',false,true)} {action('Tamper package','tamperPackage',false,true)}
+ <button className="outline" disabled={!!busy} onClick={()=>run('packages')}>Download encrypted claim package</button>
+ <p>Each bidder package is encrypted to that bid’s ephemeral key. Packages are committed before the simulated settlement. A missing or tampered package is rejected here. Open Recover in another browser to import the backup and claim.</p></article>
  <article><label>PUBLIC GRAPH · NO DIRECT EDGE</label><h2>Separate recipients</h2>
  <div className="graph"><span>● Bidder #{index+1}</span><span>● {note?.recipient?<Hex v={note.recipient}/>:'Fresh address'}</span></div>
  <p>Random display addresses only. Timing or refund amounts can still correlate activity.</p>{stats(note)}</article></section>}
@@ -140,7 +171,7 @@ function App(){
  <div className="row">Nullifier {res[i]?.id?<Hex v={res[i].id!}/>:'—'}</div>
  <p>Book B · slot {(res.claim?.active??31)+1} · {book?.alloc[res.claim?.active??31]} of {book?.sold} lots</p>
  {action('Prove epoch '+i,String(i),!!res[i])}{stats(res[i])}</article>)}</section>}
- {s===5&&<section><article><label>THREAT MODEL</label><h2>Who sees what?</h2><p>The public sees deposits, participants, settlement totals, recipients, amounts and timing.</p><p>The operator sees bids. The demo key is public. Proofs enforce clearing rules. Delay and relayers reduce correlation, without eliminating it.</p><p>32 slots · Sybils possible · Unaudited · Simulated auction</p><p>Tests 01 and 10 use a simulated half-floor. Fork test 12 uses the default 2.5 tBNB minimum.</p><footer><a href={repo}>github.com/mumuAP/zerobook-flap ↗</a></footer></article>
+ {s===5&&<section><article><label>THREAT MODEL</label><h2>Who sees what?</h2><p>The public sees deposits, participants, settlement totals, recipients, amounts and timing.</p><p>The operator sees bids. The demo key is public. Proofs enforce clearing rules. Delay and relayers reduce correlation, without eliminating it. Encrypted claim packages reduce the risk that an operator withholds a path after launch, but a bidder still has to keep the key backup.</p><p>32 slots · Sybils possible · Unaudited · Simulated auction</p><p>Tests 01 and 10 use a simulated half-floor. Fork test 12 uses the default 2.5 tBNB minimum.</p><footer><a href={repo}>github.com/mumuAP/zerobook-flap ↗</a></footer></article>
  <article><label>BSC TESTNET FORK · {evidence.version}</label><h2>Fork results</h2><div className="tests">{evidence.tests.map(n=><div key={n}>{n}</div>)}</div><p className="gas">Gas · {evidence.gas.join(' · ')}</p><a href={repo+'/actions/workflows/ci.yml'}>View CI and commit ↗</a> · <a href={repo+'#evidence-for-judges'}>Evidence for judges ↗</a></article></section>}
  <div className="bottom"><span role="status" className={warn?'warn':busy?'pulse':''}>{busy?(busy==='reprove'?'Re-proving the changed book locally…':'Working locally · '+busy+'…'):msg||captions[s]}</span>
  <div><button onClick={()=>location.reload()}>Reset</button><button disabled={!s} onClick={()=>go(s-1)}>← Prev</button><button className="primary" disabled={s===5} onClick={()=>go(s+1)}>Next →</button></div></div>

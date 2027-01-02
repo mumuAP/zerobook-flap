@@ -48,7 +48,7 @@ footer{color:var(--mint);letter-spacing:0;border-top:1px solid var(--line);paddi
 p,.row,.waiting,details{color:#bfcbcf}
 .row{padding:10px 0;border-bottom:1px solid var(--line)}
 .row label{width:48%}
-input[type=number],select{width:100%;background:#080e11;border:1px solid #364449;color:#fff;margin:6px 0;font-size:20px}
+input[type=number],select,input[type=password],input[type=file]{width:100%;background:#080e11;border:1px solid #364449;color:#fff;margin:6px 0;font-size:16px}
 input{accent-color:var(--mint)}
 .bar,.progress{height:5px;border-radius:8px;overflow:hidden;background:#374147}
 .bar div,.progress{background:var(--mint);height:100%;transition:width .15s}

@@ -1,5 +1,5 @@
 // Prepare deployment records without assuming addresses for either linked library.
-import {readFileSync,writeFileSync} from 'node:fs'
+import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 for(const label of ['Bid','Clearing','Claim','Dividend']){
  const n=label+'Verifier'
@@ -22,9 +22,11 @@ for(const label of ['Bid','Clearing','Claim','Dividend']){
 }
 
 // Keep fork fixture reads small on Forge versions that charge for each JSON buffer.
-for (const label of ['A','B','C']) {
-  const {id,bids}=JSON.parse(readFileSync('test/fixtures/'+label+'.json','utf8'))
-  assert.equal(bids.length,32)
+for (const label of ['A','B','C','D2','D3','D6','D8']) {
+  const file='test/fixtures/'+label+'.json'
+  if(!existsSync(file))continue
+  const {id,bids}=JSON.parse(readFileSync(file,'utf8'))
+  assert.ok(bids.length>0 && bids.length<=32)
   bids.forEach((bid,i)=>{
     assert.equal(BigInt(bid.pi[9]),BigInt(id))
     writeFileSync('proof-out/book-'+id+'-'+i+'.json',JSON.stringify(bid))

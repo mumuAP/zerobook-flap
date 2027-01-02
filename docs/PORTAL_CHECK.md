@@ -78,7 +78,7 @@ After that initial build, rerun the main positive assertions with the single def
 BSC_TESTNET_RPC_URL=https://bsc-testnet-rpc.publicnode.com forge test --root contracts --match-contract ZeroBookFork --match-test test_12_defaultFullJourney -vv
 ```
 
-The full run should report `14 passed; 0 failed; 0 skipped`. If the RPC fails, use another public BSC Testnet RPC listed in the [CI workflow](../.github/workflows/ci.yml). `BSC_TESTNET_RPC_URL` must be set, otherwise the fork tests skip. To repeat the public read-only checks, run `npm ci --prefix web` and then the two verification commands in the table.
+The historical run reported `14 passed`. The current fork suite should report `21 passed; 0 failed; 0 skipped`. If the RPC fails, use another public BSC Testnet RPC listed in the [CI workflow](../.github/workflows/ci.yml). `BSC_TESTNET_RPC_URL` must be set, otherwise the fork tests skip. To repeat the public read-only checks, run `npm ci --prefix web` and then the two verification commands in the table.
 
 
 ## What the local fork established
