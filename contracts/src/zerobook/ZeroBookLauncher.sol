@@ -32,15 +32,27 @@ contract ZeroBookLauncher is LauncherBase, Initializable, Payments, IStrategy, R
     bytes32[32] public commits;
     address[32] public depositor;
     mapping(bytes32 => bool) public seen;
+    mapping(uint256 => bytes) internal claimPackageBytes;
+    bytes32[32] public packageHash;
+    bytes32 public packageRoot;
+    bytes32 public packageAllocRoot;
+    uint64 public packagesCommittedAt;
+    uint32 public constant PACKAGE_CHECK_DELAY = 1 hours;
     error InvalidBid();
     error Closed();
     error InvalidSettlement();
     error Unauthorized();
+    error PackagesRequired();
+    error PackagesAlreadyCommitted();
+    error PackageRootMismatch();
+    error PackageWindow();
     event BidPlaced(uint256 indexed slot, bytes32 commitment, bytes32[3] ct, bytes32 ephX, bytes32 ephY);
     event Settled(uint64 price, uint64 raisedTicks, uint64 sold, bytes32 root, address token, address pool);
     event Burned(uint256 amount);
     event RefundsEnabled();
     event Refunded(uint256 slot, address who, uint256 amount);
+    event ClaimPackagePublished(uint256 indexed slot, bytes32 hash);
+    event ClaimPackagesCommitted(bytes32 root, bytes32 allocRoot);
 
     constructor() {
         _disableInitializers();
@@ -136,6 +148,8 @@ contract ZeroBookLauncher is LauncherBase, Initializable, Payments, IStrategy, R
         p[38] = bytes32(uint256(ticks));
         p[39] = bytes32(uint256(S));
         p[40] = root;
+        if (packageRoot == bytes32(0) || root != packageAllocRoot) revert PackagesRequired();
+        if (block.timestamp < uint256(packagesCommittedAt) + PACKAGE_CHECK_DELAY) revert PackageWindow();
         _verify(verifiers[1], proof, p);
         sold = S;
         price = P;
@@ -194,6 +208,43 @@ contract ZeroBookLauncher is LauncherBase, Initializable, Payments, IStrategy, R
             Z.refund(c.depositTicks, price, alloc, c.priceTickWei)
         );
         if (alloc > 0) token.safeTransfer(recipient, alloc * c.lotSize);
+    }
+
+    function claimPackage(uint256 slot) external view returns (bytes memory) {
+        return claimPackageBytes[slot];
+    }
+
+    function publishClaimPackage(uint256 slot, bytes calldata ciphertext) external nonReentrant {
+        if (msg.sender != creator) revert Unauthorized();
+        if (refunds || launched || block.timestamp < bidEnd || packageRoot != bytes32(0)) revert Closed();
+        if (slot >= count || ciphertext.length == 0 || packageHash[slot] != bytes32(0)) revert PackageRootMismatch();
+        claimPackageBytes[slot] = ciphertext;
+        packageHash[slot] = sha256(ciphertext);
+        emit ClaimPackagePublished(slot, packageHash[slot]);
+    }
+
+    function finalizeClaimPackages(bytes32 root, bytes32 committedAllocRoot, bytes32[32] calldata hashes)
+        external
+        nonReentrant
+    {
+        if (msg.sender != creator) revert Unauthorized();
+        if (refunds || launched || block.timestamp < bidEnd) revert Closed();
+        if (packageRoot != bytes32(0)) revert PackagesAlreadyCommitted();
+        if (root == bytes32(0) || committedAllocRoot == bytes32(0) || root != sha256(abi.encodePacked(hashes))) {
+            revert PackageRootMismatch();
+        }
+        for (uint256 i; i < 32; i++) {
+            if (i < count) {
+                if (hashes[i] == bytes32(0) || claimPackageBytes[i].length == 0) revert PackagesRequired();
+                if (hashes[i] != packageHash[i]) revert PackageRootMismatch();
+            } else if (hashes[i] != bytes32(0) || packageHash[i] != bytes32(0)) {
+                revert PackageRootMismatch();
+            }
+        }
+        packageRoot = root;
+        packageAllocRoot = committedAllocRoot;
+        packagesCommittedAt = uint64(block.timestamp);
+        emit ClaimPackagesCommitted(root, committedAllocRoot);
     }
 
     function enableRefunds() external nonReentrant {

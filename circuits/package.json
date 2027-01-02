@@ -7,6 +7,8 @@
     "build": "node scripts/build.mjs",
     "check": "node scripts/build.mjs --check",
     "fixtures": "node scripts/fixtures.mjs",
+    "packages": "node scripts/book-packages.mjs",
+    "cheap": "node scripts/cheap-book.mjs",
     "test": "node --test"
   },
   "dependencies": {

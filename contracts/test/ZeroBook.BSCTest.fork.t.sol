@@ -154,7 +154,12 @@ contract ZeroBookFork is Fixtures {
     }
 
     function create() internal {
+        createFor(1 days);
+    }
+
+    function createFor(uint32 bidDuration) internal {
         ZeroBookConfig memory c = config(address(vf), _mineSalt("ZeroBook"));
+        c.bidDuration = bidDuration;
         uint256 beforeBal = creator.balance;
         vm.prank(creator);
         l = ZeroBookLauncher(portal.newLauncher{value: 0.005 ether}(address(lf), abi.encode(c)));
@@ -171,9 +176,13 @@ contract ZeroBookFork is Fixtures {
     }
 
     function fill() internal {
+        fillN(32);
+    }
+
+    function fillN(uint256 n) internal {
         // Parse the same proofs in bounded buffers instead of copying the entire book per bid.
         string memory prefix = string.concat("proof-out/book-", vm.toString(l.config().auctionId), "-");
-        for (uint256 i; i < 32; i++) {
+        for (uint256 i; i < n; i++) {
             string memory row = vm.readFile(string.concat(prefix, vm.toString(i), ".json"));
             Proof memory p = Proof(vm.parseJsonBytes(row, ".proof"), vm.parseJsonBytes32Array(row, ".pi"));
             address who = bidder(i);
@@ -186,7 +195,8 @@ contract ZeroBookFork is Fixtures {
             assertEq(l.commits(i), p.pi[0]);
             assertEq(l.depositor(i), who);
         }
-        assertEq(address(l).balance, 32 ether);
+        assertEq(l.count(), n);
+        assertEq(address(l).balance, n * 1 ether);
     }
 
     function ready() internal {
@@ -195,12 +205,38 @@ contract ZeroBookFork is Fixtures {
         vm.warp(l.bidEnd());
     }
 
+    function commitDummyPackages(bytes32 allocRoot) internal {
+        uint256 n = l.count();
+        bytes32[32] memory hashes;
+        for (uint256 i; i < n; i++) {
+            bytes memory ct = abi.encodePacked("zerobook-local-package", i, l.commits(i), allocRoot);
+            vm.prank(creator);
+            l.publishClaimPackage(i, ct);
+            hashes[i] = sha256(ct);
+        }
+        bytes32 root = sha256(abi.encodePacked(hashes));
+        vm.prank(creator);
+        l.finalizeClaimPackages(root, allocRoot, hashes);
+        vm.warp(block.timestamp + l.PACKAGE_CHECK_DELAY());
+    }
+
+    function prepareSettle(Proof memory p) internal {
+        if (l.packageRoot() == bytes32(0)) commitDummyPackages(p.pi[40]);
+    }
+
     function settle(Proof memory p) internal {
+        prepareSettle(p);
         uint256 g = gasleft();
         l.settle(
             p.data, uint64(uint256(p.pi[35])), uint64(uint256(p.pi[38])), uint64(uint256(p.pi[39])), p.pi[40]
         );
         emit log_named_uint("settle gas", g - gasleft());
+    }
+
+    function settleRaw(Proof memory p) internal {
+        l.settle(
+            p.data, uint64(uint256(p.pi[35])), uint64(uint256(p.pi[38])), uint64(uint256(p.pi[39])), p.pi[40]
+        );
     }
 
     function launch() internal {
@@ -312,10 +348,11 @@ contract ZeroBookFork is Fixtures {
         assertEq(defaultFloor(), 1500 ether);
         ready();
         Proof memory p = get(".clearing");
+        prepareSettle(p);
         vm.expectRevert(
             abi.encodeWithSignature("LaunchLiquidityTooLow(uint256,uint256)", 1380 ether, 1500 ether)
         );
-        settle(p);
+        settleRaw(p);
         assertFalse(l.launched());
         refundAll();
     }
@@ -325,10 +362,11 @@ contract ZeroBookFork is Fixtures {
         load("C");
         ready();
         Proof memory p = get(".clearing");
+        prepareSettle(p);
         vm.expectRevert(
             abi.encodeWithSignature("LaunchLiquidityTooLow(uint256,uint256)", 600 ether, 1500 ether)
         );
-        settle(p);
+        settleRaw(p);
         assertFalse(l.launched());
         refundAll();
     }
@@ -406,27 +444,30 @@ contract ZeroBookFork is Fixtures {
     function test_02_forgedClearingProofReverts() public {
         ready();
         Proof memory p = get(".forged");
+        prepareSettle(p);
         vm.expectRevert();
-        settle(p);
+        settleRaw(p);
     }
 
     function test_03_omittedBidReverts() public {
         ready();
         Proof memory p = get(".omitted");
+        prepareSettle(p);
         vm.expectRevert();
-        settle(p);
+        settleRaw(p);
     }
 
     function test_04_wrongPriceOrRaisedReverts() public {
         ready();
         Proof memory p = get(".clearing");
+        prepareSettle(p);
         p.pi[35] = bytes32(uint256(24));
         vm.expectRevert();
-        settle(p);
+        settleRaw(p);
         p.pi[35] = bytes32(uint256(23));
         p.pi[38] = bytes32(uint256(2299));
         vm.expectRevert();
-        settle(p);
+        settleRaw(p);
     }
 
     function test_05_doubleClaimReverts() public {
@@ -493,14 +534,15 @@ contract ZeroBookFork is Fixtures {
     function refundAll() internal {
         vm.warp(l.bidEnd() + 1 days);
         l.enableRefunds();
-        for (uint256 i; i < 32; i++) {
+        uint256 n = l.count();
+        for (uint256 i; i < n; i++) {
             vm.prank(bidder(i));
             l.withdraw(i);
             assertEq(bidder(i).balance, 1 ether);
         }
         Proof memory p = get(".clearing");
         vm.expectRevert();
-        settle(p);
+        settleRaw(p);
     }
 
     function test_09_timeoutRefund() public {
@@ -513,10 +555,11 @@ contract ZeroBookFork is Fixtures {
         load("C");
         ready();
         Proof memory p = get(".clearing");
+        prepareSettle(p);
         vm.expectRevert(
             abi.encodeWithSignature("LaunchLiquidityTooLow(uint256,uint256)", 600 ether, 750 ether)
         );
-        settle(p);
+        settleRaw(p);
         assertFalse(l.launched());
         assertEq(l.raised(), 0);
         assertEq(address(l).balance, 32 ether);
@@ -545,6 +588,115 @@ contract ZeroBookFork is Fixtures {
         vm.warp(l.bidEnd());
         vm.expectRevert(ZeroBookLauncher.Closed.selector);
         sendBid(extra, 1 ether);
+    }
+
+    function test_15_settleWithoutPackagesReverts() public {
+        ready();
+        Proof memory p = get(".clearing");
+        vm.expectRevert(ZeroBookLauncher.PackagesRequired.selector);
+        l.settle(p.data, uint64(uint256(p.pi[35])), uint64(uint256(p.pi[38])), uint64(uint256(p.pi[39])), p.pi[40]);
+        assertFalse(l.launched());
+        assertEq(address(l).balance, 32 ether);
+    }
+
+    function test_16_missingOrTamperedPackagesRejected() public {
+        ready();
+        vm.prank(creator);
+        l.publishClaimPackage(0, bytes("slot-0-package"));
+        bytes32[32] memory hashes;
+        hashes[0] = sha256(bytes("slot-0-package"));
+        bytes32 missingRoot = sha256(abi.encodePacked(hashes));
+        bytes32 allocRoot = get(".clearing").pi[40];
+        vm.prank(creator);
+        vm.expectRevert(ZeroBookLauncher.PackagesRequired.selector);
+        l.finalizeClaimPackages(missingRoot, allocRoot, hashes);
+
+        for (uint256 i; i < 32; i++) {
+            if (i == 0) continue;
+            vm.prank(creator);
+            l.publishClaimPackage(i, abi.encodePacked("slot-package", i));
+            hashes[i] = sha256(abi.encodePacked("slot-package", i));
+        }
+        hashes[0] = sha256(bytes("tampered-package"));
+        bytes32 tamperedRoot = sha256(abi.encodePacked(hashes));
+        vm.prank(creator);
+        vm.expectRevert(ZeroBookLauncher.PackageRootMismatch.selector);
+        l.finalizeClaimPackages(tamperedRoot, allocRoot, hashes);
+    }
+
+    function test_17_publishedPackagesThenClaim() public {
+        load("B");
+        ready();
+        string memory packs = vm.readFile("test/fixtures/B.packages.json");
+        bytes32[32] memory hashes;
+        for (uint256 i; i < 32; i++) {
+            bytes memory ct = vm.parseJsonBytes(packs, string.concat(".packages[", vm.toString(i), "].blob"));
+            vm.prank(creator);
+            l.publishClaimPackage(i, ct);
+            hashes[i] = sha256(ct);
+            assertEq(l.packageHash(i), hashes[i]);
+            assertGt(l.claimPackage(i).length, 0);
+        }
+        bytes32 root = vm.parseJsonBytes32(packs, ".packageRoot");
+        bytes32 allocRoot = vm.parseJsonBytes32(packs, ".allocRoot");
+        assertEq(root, sha256(abi.encodePacked(hashes)));
+        vm.prank(creator);
+        l.finalizeClaimPackages(root, allocRoot, hashes);
+        vm.warp(block.timestamp + l.PACKAGE_CHECK_DELAY());
+        settle(get(".clearing"));
+        assertTrue(l.launched());
+        assertEq(l.packageRoot(), root);
+        assertEq(l.claimPackage(31), vm.parseJsonBytes(packs, ".packages[31].blob"));
+        claim(get(".winner"));
+        assertEq(IERC20(l.token()).balanceOf(addr(get(".winner").pi[4])), 50000 ether);
+    }
+
+    function cheapLaunch(string memory name, uint256 n, uint32 duration) internal {
+        assertNotEnabled();
+        load(name);
+        createFor(duration);
+        fillN(n);
+        vm.warp(l.bidEnd());
+        settle(get(".clearing"));
+        assertTrue(l.launched());
+        assertGe(l.raised(), 2.5 ether);
+        Pair pool = Pair(l.pool());
+        (uint256 x, uint256 y,) = pool.getReserves();
+        if (pool.token0() != wbnb) (x, y) = (y, x);
+        assertEq(x, l.raised());
+        assertEq(x * 5000 ether, y * uint256(l.price()) * 1e15);
+        emit log_named_uint("cheap bidders", n);
+        emit log_named_uint("cheap locked wei", n * 1 ether + 0.005 ether);
+        emit log_named_uint("cheap raised wei", l.raised());
+        emit log_named_uint("cheap duration", duration);
+        emit log_named_uint("cheap anonymity", n);
+        claim(get(".winner"));
+    }
+
+    function test_18_cheapDemoEightBidders() public {
+        cheapLaunch("D8", 8, 1 hours);
+    }
+
+    function test_19_cheapDemoSixBidders() public {
+        cheapLaunch("D6", 6, 1 hours);
+    }
+
+    function test_20_cheapDemoThreeBidders() public {
+        cheapLaunch("D3", 3, 1 hours);
+    }
+
+    function test_21_twoBiddersMissFloor() public {
+        assertEq(defaultFloor(), 1500 ether);
+        load("D2");
+        createFor(1 hours);
+        fillN(2);
+        vm.warp(l.bidEnd());
+        Proof memory p = get(".clearing");
+        commitDummyPackages(p.pi[40]);
+        vm.expectRevert();
+        l.settle(p.data, uint64(uint256(p.pi[35])), uint64(uint256(p.pi[38])), uint64(uint256(p.pi[39])), p.pi[40]);
+        assertFalse(l.launched());
+        refundAll();
     }
 }
 

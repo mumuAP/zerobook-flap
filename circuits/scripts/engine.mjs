@@ -72,5 +72,12 @@ export function engine(api,artifacts,Noir,Backend){
     return epoch?{...common,epoch:String(epoch),epoch_nullifier:await hash(7,secret,auction_id,epoch)}:
                  {...common,nullifier:await hash(6,secret,auction_id)}
  }
- return {verify,prove,hash,keys,bid,open,spend,run}
+ async function spendFromPackage(plain,secret,recipient,epoch=0,fee=0){
+    const path=plain.path
+    const index_bits=plain.indexBits
+    const common={secret,path,index_bits,alloc:String(plain.alloc),alloc_root:plain.allocRoot,auction_id:String(plain.auctionId),chain_id:String(plain.chainId),recipient,relayer:'0xc0de4001',relayer_fee:String(fee)}
+    return epoch?{...common,epoch:String(epoch),epoch_nullifier:await hash(7,secret,plain.auctionId,epoch)}:
+                 {...common,nullifier:await hash(6,secret,plain.auctionId)}
+ }
+ return {verify,prove,hash,keys,bid,open,spend,spendFromPackage,run}
 }

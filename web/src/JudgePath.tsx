@@ -16,7 +16,7 @@ const criteria=[
   where:'The comparison below the Overview explains the difference. Clear & launch shows the opening price.',
   links:[['Clear & launch','?step=3'],['Dividends','?step=5']]},
  {name:'Working prototype',
-  see:'The browser generates and verifies real Noir UltraHonk proofs. The four deployed verifiers accept the original proofs and reject modified ones; you can run that check below. The full auction, launch, relayed claims and two dividend epochs ran on a local BSC Testnet fork (14/14 fork tests).',
+  see:'The browser generates and verifies real Noir UltraHonk proofs. The four deployed verifiers accept the original proofs and reject modified ones; you can run that check below. The full auction, launch, relayed claims and two dividend epochs ran on a local BSC Testnet fork. The current fork suite is 21 tests, including claim-package checks and cheaper demo books.',
   where:'Seal bid, Clear & launch, Claim and Dividends run the proofs. The checks below query the chain.',
   links:[['Seal bid','?step=2'],['Claim','?step=4'],['CI',repo+'/actions/workflows/ci.yml']]}
 ] as const
@@ -41,9 +41,10 @@ export function JudgePath({openLive}:{openLive:()=>void}){
    <h2>What is live and what is simulated</h2>
    <ul>
     <li>Live on public BSC Testnet: the two factories and four verifiers, source-verified on Sourcify. The proof checks above are read-only.</li>
-    <li>Local fork only: the Portal launch, relayed claims and dividends. A public launch needs the 2.5 tBNB minimum pool plus 32 deposits of 1 tBNB, which the deployment wallet could not fund.</li>
-    <li>The browser demo runs real proofs, but its ledger and transfers are simulated.</li>
+    <li>Local fork only: the Portal launch, relayed claims and dividends. A public launch needs the 2.5 tBNB minimum pool plus funded deposits, which the deployment wallet could not provide.</li>
+    <li>The browser demo runs real proofs, but its ledger and transfers are simulated. Recover can restore a bidder key and claim package in a second browser; that path is still simulated.</li>
     <li>The clearing operator can read orders. Bidder addresses, deposits, timing and claim recipients stay public. Up to 32 orders per auction. Testnet only, not audited.</li>
+    <li>Encrypted claim packages are enforced on the fresh fork launcher. The already deployed testnet launcher is unchanged.</li>
    </ul>
   </article>
   <p><a href={repo+'#judge-path'} target="_blank" rel="noreferrer">Judge path in the README ↗</a> · <a href={repo+'#evidence-for-judges'} target="_blank" rel="noreferrer">Evidence table ↗</a> · <a href={base+'demo-v2.mp4'}>Demo video ↗</a></p>

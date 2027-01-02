@@ -14,7 +14,14 @@
     "PASS 11_bidRejections",
     "PASS 12_defaultFullJourney",
     "PASS 13_defaultFloorA",
-    "PASS 14_defaultFloorC"
+    "PASS 14_defaultFloorC",
+    "PASS 15_settleWithoutPackagesReverts",
+    "PASS 16_missingOrTamperedPackagesRejected",
+    "PASS 17_publishedPackagesThenClaim",
+    "PASS 18_cheapDemoEightBidders",
+    "PASS 19_cheapDemoSixBidders",
+    "PASS 20_cheapDemoThreeBidders",
+    "PASS 21_twoBiddersMissFloor"
   ],
   "pots": [
     "0.569999999999999999",

@@ -14,7 +14,7 @@ The operator can withhold settlement. After the deadline anyone can enable refun
 
 ## Remaining limitations
 
-- A live deployment needs a reliable way for bidders to retrieve private paths. The demo derives the tree locally from the public sample key. Publishing separate membership paths without care can reveal positions. A malicious operator can withhold paths after launch. A production design should commit to available, encrypted claim packages before releasing funds.
+- Claim paths are now delivered as encrypted packages committed before settlement on the local-fork launcher. A missing package blocks finalization, and a tampered hash is rejected. The already deployed testnet launcher does not have this gate, because its beacon is frozen. The operator still sees orders. A bidder who loses both the key backup and the package cannot rebuild the path from public data. The browser demo remains a simulated ledger.
 - The order cap limits the plausible anonymity set to 32. Uniform deposits impose a cost but cannot prevent Sybils, copied pending orders, duplicate-tag griefing, or censorship. Repeated tags block settlement. Timeout refunds protect deposits in that case.
 - The refund equals deposit minus allocation times price times tick, less fees. Dividends scale with allocation. Rounding, uncommon sizes, gas funding, timing and address reuse can all correlate claims. Losers use the same claim circuit. Use separate destinations, random delays and relayers. Fixed-denomination claims and a 2-of-3 threshold decryption committee are proposed extensions.
 - Matching initial reserve ratios removes one price mismatch. Fees, ordering, slippage and later trades still change execution. Epoch dust stays in the vault. A tiny marginal fill can round down to zero.
